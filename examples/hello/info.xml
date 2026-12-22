@@ -10,7 +10,7 @@
 	<Version>1.0.0</Version>
 	<Author>NoxDC++</Author>
 	<Description>The example plugin of the DCAPI2 SDK: a /hello command, a count of chat messages, menu items and a log tab.</Description>
-	<Website>https://github.com/iceman50/NoxDCPlusPlus</Website>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
 	<Ui>optional</Ui>
 	<Capabilities>
 		<Capability>chat.read</Capability>
