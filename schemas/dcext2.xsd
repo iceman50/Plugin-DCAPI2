@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	<xs:annotation>
+		<xs:documentation>
+			The manifest (info.xml, at the root of the archive) of a NoxDC++ plugin package (.dcext2), for DCAPI2.
+
+			Elements may come in any order. ApiVersion, UUID, Name, Version and at least one Plugin are required, and
+			every element except Plugin and File occurs at most once; the program enforces both, the schema
+			(which has to allow any order) checks the form of each element.
+		</xs:documentation>
+	</xs:annotation>
+
+	<xs:simpleType name="platformCode">
+		<xs:restriction base="xs:string">
+			<xs:enumeration value="pe-x64">
+				<xs:annotation><xs:documentation>Windows (PE format), x64</xs:documentation></xs:annotation>
+			</xs:enumeration>
+			<xs:enumeration value="pe-arm64">
+				<xs:annotation><xs:documentation>Windows (PE format), arm64</xs:documentation></xs:annotation>
+			</xs:enumeration>
+			<xs:enumeration value="elf-x64">
+				<xs:annotation><xs:documentation>Linux (ELF format), x64</xs:documentation></xs:annotation>
+			</xs:enumeration>
+			<xs:enumeration value="elf-arm64">
+				<xs:annotation><xs:documentation>Linux (ELF format), arm64</xs:documentation></xs:annotation>
+			</xs:enumeration>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="uuid">
+		<xs:annotation>
+			<xs:documentation>A UUID in braces, like {c2a4d1c6-4f4b-4a0a-9a3c-5c27d2c3e1a1}; case does not matter.</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:pattern value="\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="version">
+		<xs:annotation>
+			<xs:documentation>One to four numbers separated by dots (1.2.3); compared number by number when a plugin is updated.</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:pattern value="[0-9]{1,9}(\.[0-9]{1,9}){0,3}"/>
+			<xs:maxLength value="40"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="apiVersion">
+		<xs:annotation>
+			<xs:documentation>The DCAPI version the plugin was built with, major.minor ("2.0"). The major number must match the program's; the minor must not be newer than the program's.</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:pattern value="[0-9]+\.[0-9]+"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="capability">
+		<xs:restriction base="xs:string">
+			<xs:enumeration value="chat.read"><xs:annotation><xs:documentation>See chat and private messages</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="chat.write"><xs:annotation><xs:documentation>Send chat, private and local messages</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="chat.intercept"><xs:annotation><xs:documentation>Drop, change and decorate chat</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="net.tap"><xs:annotation><xs:documentation>Watch protocol traffic (credentials are removed)</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="net.tap.credentials"><xs:annotation><xs:documentation>Watch protocol traffic without removing credentials</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="net.intercept"><xs:annotation><xs:documentation>Drop and change protocol traffic; send on peer connections</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="net.udp.send"><xs:annotation><xs:documentation>Send UDP datagrams</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="hub.read"><xs:annotation><xs:documentation>List hubs and look up users</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="hub.control"><xs:annotation><xs:documentation>Connect and close hubs, send protocol commands</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="queue.read"><xs:annotation><xs:documentation>Look at the download queue</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="queue.write"><xs:annotation><xs:documentation>Add, remove and prioritize downloads</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="http"><xs:annotation><xs:documentation>HTTPS downloads from the hosts listed in HttpHosts</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="core.stats"><xs:annotation><xs:documentation>Read the statistics snapshot</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="ui.menu"><xs:annotation><xs:documentation>Add menu items</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="ui.view"><xs:annotation><xs:documentation>Open log views</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="ui.notify"><xs:annotation><xs:documentation>Show notifications and play sounds</xs:documentation></xs:annotation></xs:enumeration>
+			<xs:enumeration value="ui.native"><xs:annotation><xs:documentation>Use the native window handles of the program</xs:documentation></xs:annotation></xs:enumeration>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="uiNeed">
+		<xs:annotation>
+			<xs:documentation>Whether the plugin needs a user interface: none, optional (the default) or required (the daemon, which has none, does not start it).</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:enumeration value="none"/>
+			<xs:enumeration value="optional"/>
+			<xs:enumeration value="required"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="settingType">
+		<xs:restriction base="xs:string">
+			<xs:enumeration value="bool"/>
+			<xs:enumeration value="int"/>
+			<xs:enumeration value="string"/>
+			<xs:enumeration value="choice"/>
+			<xs:enumeration value="path"/>
+			<xs:enumeration value="password"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="settingKey">
+		<xs:annotation>
+			<xs:documentation>1 to 64 characters of a-z, 0-9, underscore, dot and hyphen.</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:pattern value="[a-z0-9_.\-]{1,64}"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="host">
+		<xs:annotation>
+			<xs:documentation>A host name (no scheme, port or path); the plugin may fetch https addresses on these hosts.</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:pattern value="[A-Za-z0-9]([A-Za-z0-9.\-]{0,251}[A-Za-z0-9\-])?"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="webAddress">
+		<xs:annotation>
+			<xs:documentation>An http or https address as written in a web page: a host name with an optional port, and a path of the characters of RFC 3986 without quotation marks, angle brackets, backslash, braces, bar, caret, space and user name.</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:pattern value="[Hh][Tt][Tt][Pp][Ss]?://[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#][A-Za-z0-9\-._~:/?#\[\]!$&amp;()*+,;=%]*)?"/>
+			<xs:maxLength value="500"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="name">
+		<xs:annotation>
+			<xs:documentation>Text the user reads: no control characters and no characters that change the direction of the text (the description and the help texts of settings may have line breaks and tabs).</xs:documentation>
+		</xs:annotation>
+		<xs:restriction base="xs:string">
+			<xs:minLength value="1"/>
+			<xs:maxLength value="100"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="author">
+		<xs:restriction base="xs:string">
+			<xs:maxLength value="200"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="description">
+		<xs:restriction base="xs:string">
+			<xs:maxLength value="4000"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:element name="dcext2">
+		<xs:complexType>
+			<xs:choice minOccurs="0" maxOccurs="unbounded">
+				<xs:element name="ApiVersion" type="apiVersion"/>
+				<xs:element name="UUID" type="uuid"/>
+				<xs:element name="Name" type="name"/>
+				<xs:element name="Version" type="version"/>
+				<xs:element name="Author" type="author"/>
+				<xs:element name="Description" type="description"/>
+				<xs:element name="Website" type="webAddress"/>
+				<xs:element name="Ui" type="uiNeed"/>
+				<xs:element ref="Capabilities"/>
+				<xs:element ref="HttpHosts"/>
+				<xs:element ref="Dependencies"/>
+				<xs:element ref="Settings"/>
+				<xs:element name="Plugin" type="Plugin">
+					<xs:annotation>
+						<xs:documentation>The plugin's library inside the archive, for the platform the Platform attribute names. At most one per platform; installed at the top of the plugin's folder under its file name.</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element ref="Files"/>
+			</xs:choice>
+		</xs:complexType>
+	</xs:element>
+
+	<xs:complexType name="Plugin">
+		<xs:simpleContent>
+			<xs:extension base="xs:string">
+				<xs:attribute name="Platform" type="platformCode" use="required"/>
+			</xs:extension>
+		</xs:simpleContent>
+	</xs:complexType>
+
+	<xs:element name="Capabilities">
+		<xs:annotation>
+			<xs:documentation>What the plugin asks to be allowed to do. The user can refuse each one when installing it.</xs:documentation>
+		</xs:annotation>
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="Capability" type="capability" minOccurs="0" maxOccurs="unbounded"/>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="HttpHosts">
+		<xs:annotation>
+			<xs:documentation>The hosts the plugin may download from (at most 32). Required when the plugin asks for the http capability.</xs:documentation>
+		</xs:annotation>
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="Host" type="host" minOccurs="0" maxOccurs="32"/>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="Dependencies">
+		<xs:annotation>
+			<xs:documentation>Plugins that must be running before this one starts (at most 32).</xs:documentation>
+		</xs:annotation>
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="Plugin" type="uuid" minOccurs="0" maxOccurs="32"/>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="Settings">
+		<xs:annotation>
+			<xs:documentation>The plugin's own settings (at most 64). The program shows them in a settings dialog and stores them; the plugin reads them with the cfg_ calls.</xs:documentation>
+		</xs:annotation>
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="Setting" type="Setting" minOccurs="0" maxOccurs="64"/>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+
+	<xs:complexType name="Setting">
+		<xs:sequence>
+			<xs:element name="Choice" type="Choice" minOccurs="0" maxOccurs="64"/>
+		</xs:sequence>
+		<xs:attribute name="Key" type="settingKey" use="required"/>
+		<xs:attribute name="Type" type="settingType" use="required"/>
+		<xs:attribute name="Label" use="optional">
+			<xs:simpleType>
+				<xs:restriction base="xs:string"><xs:maxLength value="200"/></xs:restriction>
+			</xs:simpleType>
+		</xs:attribute>
+		<xs:attribute name="Help" use="optional">
+			<xs:simpleType>
+				<xs:restriction base="xs:string"><xs:maxLength value="1000"/></xs:restriction>
+			</xs:simpleType>
+		</xs:attribute>
+		<xs:attribute name="Default" use="optional">
+			<xs:simpleType>
+				<xs:restriction base="xs:string"><xs:maxLength value="1000"/></xs:restriction>
+			</xs:simpleType>
+		</xs:attribute>
+		<xs:attribute name="Min" type="xs:long" use="optional"/>
+		<xs:attribute name="Max" type="xs:long" use="optional"/>
+	</xs:complexType>
+
+	<xs:complexType name="Choice">
+		<xs:attribute name="Value" use="required">
+			<xs:simpleType>
+				<xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="200"/></xs:restriction>
+			</xs:simpleType>
+		</xs:attribute>
+		<xs:attribute name="Label" use="optional">
+			<xs:simpleType>
+				<xs:restriction base="xs:string"><xs:maxLength value="200"/></xs:restriction>
+			</xs:simpleType>
+		</xs:attribute>
+	</xs:complexType>
+
+	<xs:element name="Files">
+		<xs:annotation>
+			<xs:documentation>Other files the plugin needs, installed with it under the same relative path.</xs:documentation>
+		</xs:annotation>
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="File" type="File" minOccurs="0" maxOccurs="unbounded"/>
+			</xs:sequence>
+		</xs:complexType>
+	</xs:element>
+
+	<xs:complexType name="File">
+		<xs:simpleContent>
+			<xs:extension base="xs:string">
+				<xs:attribute name="Platform" type="platformCode" use="optional">
+					<xs:annotation>
+						<xs:documentation>Without it the file is for every platform.</xs:documentation>
+					</xs:annotation>
+				</xs:attribute>
+			</xs:extension>
+		</xs:simpleContent>
+	</xs:complexType>
+</xs:schema>

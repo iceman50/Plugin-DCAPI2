@@ -1,0 +1,26 @@
+# Build output
+build/
+out/
+cmake-build-*/
+dist/
+
+# Built libraries and packages (build them; do not commit them)
+*.dcext2
+*.dll
+*.so
+*.dylib
+*.exp
+*.lib
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors and IDEs
+.vs/
+.vscode/
+.idea/

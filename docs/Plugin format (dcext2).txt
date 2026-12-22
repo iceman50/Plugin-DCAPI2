@@ -1,0 +1,145 @@
+This document describes how NoxDC++ plugins (DCAPI2) are packaged and distributed. The old format
+(.dcext, ABI 8) is gone: see dcapi2-migration.md.
+
+More resources:
+- dcapi2-guide.md: how a plugin works and what it can do.
+- dcapi2-sdk.md (README.md in the SDK): the SDK, with a working example and the packing tool.
+- dcpp/plugins/dcapi2.h (include/dcapi2.h in the SDK): the C header, the reference of every call.
+- schemas/dcext2.xsd: the schema of the manifest.
+- Implementation: dcpp/plugins/Plugin* files.
+
+A DC plugin is a shared library (a .dll on Windows, a .so on Linux) that exports exactly three functions
+(dcapi2_plugin_describe, dcapi2_plugin_start, dcapi2_plugin_stop), and asks the program for everything
+else through a table of functions it is given in "start". Plugins are 64-bit: x64 and arm64.
+
+A library alone is impractical to distribute and to have users install. A plugin is therefore packaged as a
+.dcext2 file, and that is the only way to install one: the program does not load a loose library, and it
+never runs anything of a package before the user has seen what it is and agreed.
+
+A .dcext2 file is a ZIP archive, as defined by PKWARE's APPNOTE, either uncompressed (method 0) or compressed
+with DEFLATE (method 8), with the following restrictions:
+- No encryption.
+- No streaming / splitting / spanning, no Zip64 extensions.
+- No file name outside of the printable ASCII range (the characters \ : < > " | ? * ~ are not allowed
+  either), at most 240 characters; "/" separates folders. No "." or ".." part, no part that ends in a space
+  or a dot, and none of the names that Windows reserves (CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9).
+- No entry that is a link or any other special file; no two entries with the same name (the comparison does
+  not distinguish upper and lower case), and no file whose name is also a folder of another entry.
+- At most 1024 entries; at most 64 MiB for one file and 128 MiB for all of them, uncompressed.
+- Extensions / extra fields and comments are allowed but are ignored.
+- A manifest of at most 256 KiB.
+
+The archive must contain an XML file named "info.xml" at its root, whose contents validate against the
+schemas/dcext2.xsd schema. Nothing is run to read it.
+
+Description of the XML tags (elements may be in any order; each occurs once, except "Plugin" and "File"):
+
+- "dcext2" (compulsory): Root tag.
+
+- "ApiVersion" (compulsory): the DCAPI version the plugin was built with, as major.minor (2.0). A program
+  refuses a package for another major version or a newer minor version than its own.
+- "UUID" (compulsory): UUID to uniquely identify this plugin, in braces:
+  {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}. Upper and lower case are the same. The UUID is the plugin's identity: a
+  package with the UUID of an installed plugin is an update of it. The library must report the same UUID in
+  dcapi2_plugin_describe.
+- "Name" (compulsory): Friendly name of the plugin, 1 to 100 characters. Texts that the user reads (the name,
+  the author, the description and the labels and help of the settings) may not hold control characters
+  or characters that change the direction of the text; only the description and the help texts may have line
+  breaks and tabs.
+- "Version" (compulsory): One to four numbers separated by dots (1.2.3); each is compared as a number when
+  the plugin is updated, and a version that is older than the installed one is refused. The library must
+  report the same version in dcapi2_plugin_describe.
+
+- "Author" (optional): Author of the plugin, at most 200 characters.
+- "Description" (optional): What the plugin does, at most 4000 characters. Shown to the user when the plugin
+  is installed.
+- "Website" (optional): Plugin website; an http or https address of at most 500 characters, as it is written
+  in a web page address: a host name (or number) with an optional port, then a path that has letters, digits and
+  - . _ ~ : / ? # [ ] ! $ & ( ) * + , ; = % only. No user name in it, no space and no quotation mark.
+- "Ui" (optional): "none" (it has nothing to show), "optional" (the default: it uses menus, tabs and
+  notifications when there is an interface, and works without) or "required" (it does not start where there
+  is no user interface, as in the daemon).
+
+- "Capabilities" (optional): What the plugin asks to be allowed to do, each in a "Capability" tag:
+  chat.read, chat.write, chat.intercept, net.tap, net.tap.credentials, net.intercept, net.udp.send,
+  hub.read, hub.control, queue.read, queue.write, http, core.stats, ui.menu, ui.view, ui.notify, ui.native.
+  The install dialog lists each one with its meaning, and the user can refuse any of them; the program
+  checks every call against what was allowed. A library that asks, in dcapi2_plugin_describe, for more than
+  the manifest lists is refused. Capabilities are consent and an audit trail. They are not a sandbox: a native
+  library can do whatever the user can.
+- "HttpHosts" (compulsory with the "http" capability): the hosts the plugin may download from, each in a
+  "Host" tag (a host name, no scheme, port or path; at most 32). Only https addresses on these hosts can be
+  fetched.
+- "Dependencies" (optional): UUIDs, each in a "Plugin" tag (at most 32), of plugins that must be running when
+  this one starts.
+- "Settings" (optional): The plugin's own settings, each in a "Setting" tag (at most 64) with the attributes
+  Key (1 to 64 characters of a-z, 0-9, "_", "." and "-"), Type (bool, int, string, choice, path or
+  password), Label, Help, Default, and for an int Min and Max. A choice has "Choice" tags with the attributes
+  Value and Label (at most 64). The program draws a settings dialog from them (Plugins page > Settings...),
+  checks what the user types, and stores it; the plugin reads it with the cfg_get calls and is told with
+  an event when it changes.
+
+- "Plugin" (compulsory): Location of the loadable library within the archive. The required "Platform"
+  attribute of this tag must be a value from the "Platform codes" list below. One "Plugin" tag per platform.
+  The program installs the one for the platform it runs on, at the top of the plugin's folder under its file
+  name; a package without a library for the platform is refused.
+- "Files" (optional): Additional files required by the plugin (icons, sounds, data), each in a "File" tag,
+  installed under the same relative path. "File" tags may contain an optional "Platform" attribute which
+  must be a value from the "Platform codes" list below; in its absence, files are for every platform.
+  Files that are not listed are not installed.
+
+Platform codes:
+- elf-x64: ELF format (Linux), x64 architecture.
+- elf-arm64: ELF format (Linux), arm64 architecture.
+- pe-x64: PE format (Windows), x64 architecture.
+- pe-arm64: PE format (Windows), arm64 architecture.
+
+Example info.xml:
+
+<?xml version="1.0" encoding="utf-8"?>
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{f62ed829-def5-4332-a0d7-84d2ec692006}</UUID>
+	<Name>Test plugin</Name>
+	<Version>2.3.0</Version>
+	<Author>Test team</Author>
+	<Description>Plugin to do X</Description>
+	<Website>https://example.com</Website>
+	<Ui>optional</Ui>
+	<Capabilities>
+		<Capability>chat.read</Capability>
+		<Capability>ui.menu</Capability>
+		<Capability>http</Capability>
+	</Capabilities>
+	<HttpHosts>
+		<Host>example.com</Host>
+	</HttpHosts>
+	<Settings>
+		<Setting Key="mode" Type="choice" Label="Mode" Default="fast">
+			<Choice Value="fast" Label="Fast"/>
+			<Choice Value="exact" Label="Exact"/>
+		</Setting>
+		<Setting Key="limit" Type="int" Label="Limit" Min="1" Max="100" Default="10"/>
+	</Settings>
+	<Plugin Platform="elf-x64">x64/TestPlugin.so</Plugin>
+	<Plugin Platform="elf-arm64">arm64/TestPlugin.so</Plugin>
+	<Plugin Platform="pe-x64">x64/TestPlugin.dll</Plugin>
+	<Plugin Platform="pe-arm64">arm64/TestPlugin.dll</Plugin>
+	<Files>
+		<File>icons/test.png</File>
+		<File Platform="pe-x64">x64/helper.dll</File>
+	</Files>
+</dcext2>
+
+What happens when it is installed:
+1. The program reads the archive and the manifest without running any of it, and checks them.
+2. It shows the user the name, the author, the description and the web site, the version (and, for an
+   update, the installed one), the SHA-256 of the library, its size, the capabilities it asks for (the new ones of
+   an update marked) and the hosts it wants to reach. The window opens with Cancel as the default.
+3. After the user agrees, the files are copied into the plugin's own folder, and the SHA-256 of the library
+   and the capabilities that were allowed are recorded.
+4. At every start the program compares the library with the recorded hash; a library that changed since it
+   was installed is not loaded, and the plugin must be installed again.
+
+The README of the SDK (dcapi2-sdk.md) describes tools/dcext2-pack.py (sdk/dcapi2/tools in the NoxDC++ source), which builds a
+package and checks one.
