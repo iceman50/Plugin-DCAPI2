@@ -1,9 +1,9 @@
 # Plugin-DCAPI2
 
-The plugin API of NoxDC++ (**DCAPI2**), with an example plugin to start from.
+The plugin API of NoxDC++ (**DCAPI2**), with example plugins to start from.
 
 NoxDC++ is a client for the Direct Connect and Advanced Direct Connect networks, based on DC++. This repository is the SDK for its plugins and a place to build them in:
-the API header, optional C++ helpers, a complete example plugin, the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
+the API header, optional C++ helpers, a small example plugin and seven useful ones, the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
 
 A plugin is a shared library (a DLL on Windows, a `.so` on Linux) plus a small manifest, packed into one `.dcext2` file. NoxDC++ shows the user what a plugin is and
 what it asks for before it installs anything. The API is plain C with an optional C++17 layer, so a plugin can be written in C or C++ and built with MSVC, MinGW-w64,
@@ -21,8 +21,13 @@ where each part of the old interface went.
 | --- | --- |
 | `include/dcapi2.h` | The API: C99 and C++, no dependencies beyond `<stddef.h>` and `<stdint.h>`. The reference of every call is in its comments. |
 | `include/dcapi2.hpp` | Optional C++17 helpers: the three exports from a class, RAII subscriptions, commands, menu items and log tabs, `std::function` callbacks, `std::string_view`. |
-| `examples/hello/` | A complete plugin: a command, an observer, settings, menu items, a log tab and a notification. `hello.cpp`, `info.xml` (the manifest) and a `CMakeLists.txt` that also packs it. |
+| `examples/hello/` | A complete small plugin: a command, an observer, settings, menu items, a log tab and a notification. `hello.cpp`, `info.xml` (the manifest) and a `CMakeLists.txt` that also packs it. |
+| `examples/` (the rest) | Seven plugins that each do one useful job: Buddy Alert, Chat Highlighter, Chat Filter, Download Butler, Stats Logger, Release Watcher and Wire Tap. [examples/README.md](examples/README.md) says what each does and shows, and what has and has not been checked. |
+| `examples/common/` | Helpers the seven share: text from strangers (`plugin_util.hpp`), settings snapshots and notifications (`plugin_support.hpp`), a strict JSON reader (`mini_json.hpp`). |
+| `cmake/` | `dcapi2_plugin.cmake` (`dcapi2_add_plugin`: the library, its flags and the `.dcext2` target) and `dcapi2_exports.map` (only the three entry points leave a Linux library). |
 | `tools/dcext2-pack.py` | Builds a `.dcext2` from a manifest and the libraries, checking what the program checks at install. `--check` validates a manifest without packing anything. |
+| `tests/` | The tests of the examples: a stand-in for NoxDC++ that loads each plugin's real library, one suite per plugin, and a suite for the shared helpers. `-DDCAPI2_BUILD_TESTS=ON`, then `ctest` ([tests/README.md](tests/README.md)). |
+| `tools/build-dist.py` | Builds every plugin for Windows (MinGW-w64) and Linux (WSL), packs each with both libraries into one `.dcext2`, and wraps the SDK and the packages in `dist/` and a zip ([Building a distribution](#building-a-distribution)). |
 | `tools/sync-from-nox.py` | Refreshes the files that come from the NoxDC++ source tree ([Keeping it up to date](#keeping-it-up-to-date)). |
 | `schemas/dcext2.xsd` | The schema of the manifest (`info.xml`). |
 | `docs/dcapi2-guide.md` | How DCAPI2 works: lifecycle, rules, capabilities, events, limits. Read it after this page. |
@@ -54,7 +59,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target dcext2
 ```
 
-`build/examples/hello/hello.dcext2` is the package. (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
+`build/examples/hello/hello.dcext2` is the package. `--target dcext2_all` builds the packages of all eight examples instead (`build/examples/<folder>/<name>.dcext2`). (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
 take the configuration from `CMAKE_BUILD_TYPE` and ignore `--config`.)
 
 Install it in NoxDC++ with **File > Plugins > Add**, or open the file (on Windows, with the program registered for `.dcext2` on the Advanced settings page,
@@ -64,6 +69,24 @@ hub window, or look in **File > Plugins > Hello**.
 **Test with a profile of its own** so that a plugin under development cannot touch your everyday settings. On Linux start `nox-qt --config /path/to/test-profile/`.
 On Windows unpack the portable version to a folder of its own: everything it stores stays there.
 
+## Building a distribution
+
+`tools/build-dist.py` makes a release in one step. Run it on Windows with CMake and MinGW-w64 on the `PATH` and a WSL distribution that has `cmake`, `g++`, `make` and `python3`:
+
+```text
+py -3 tools/build-dist.py [--distro Debian] [--no-strip] [--static-runtime]
+```
+
+It copies the SDK to `dist/dcapi2-sdk-<API version>/`, builds that copy for Windows and, in WSL, for Linux (Release, warnings as errors), packs every plugin again with its Windows
+and its Linux library in one `.dcext2` (the program installs the one that fits its platform), checks the packages, and zips the folder to `dist/dcapi2-sdk-<API version>.zip`. What is built is
+the copy that ships, so the sources in the zip are the ones that compiled.
+
+The folder holds the SDK as it is here, plus `plugins/` (the packages, a `SHA256SUMS` and a `README.txt`) and `BUILD-INFO.txt` (the commit, the compilers, and what the Linux libraries need
+from the machine). `dist/` and `build/` are ignored by git. The Windows libraries carry their C++ runtime. The Linux libraries use the system's `libstdc++` and C library; what they need
+(the glibc and `GLIBCXX` versions) is read from the libraries and written to `BUILD-INFO.txt`, and the floor depends on the machine that built them: a library built on a newer distribution can need a newer glibc.
+[The guide](docs/dcapi2-guide.md) asks for the runtime to be linked in on Linux; `--static-runtime` does that, but a static `libstdc++` brings the glibc symbols of its own version along (2.38 on Debian 13),
+so use it on the oldest distribution you mean to support.
+
 ## Compilers and runtimes
 
 Only a C interface crosses between the program and a plugin: no C++ types, no exceptions, no memory that one side allocates and the other frees. So a plugin does not
@@ -72,9 +95,9 @@ arm64) that uses the platform's normal C calling convention, which every compile
 
 | Compiler | Tried |
 | --- | --- |
-| MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. The example builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs the example. |
-| MinGW-w64 GCC 13 | Yes. This is the compiler the program itself is built with. |
-| GCC 14 on Linux | Yes. |
+| MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. `hello` builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs `hello`. The seven other examples also build at `/W4 /WX /permissive-` (with `/MT` only) and pass their tests on a stand-in for the host ([what has been checked](examples/README.md#what-has-been-checked-and-what-has-not)). |
+| MinGW-w64 GCC 13 | Yes. This is the compiler the program itself is built with. The seven other examples are built with it, too. |
+| GCC 14 on Linux | Yes, `hello` and the seven others. |
 | Clang (clang-cl, LLVM MinGW, Linux) | No. It follows the same ABI, so it should work; build the example with it first. |
 
 Only x64 has been run so far. The format accepts arm64 libraries, but none has been tried.
@@ -83,7 +106,9 @@ Only x64 has been run so far. The format accepts arm64 libraries, but none has b
   Redistributable. Compile with `/utf-8`: the API takes UTF-8, and without the switch MSVC encodes string literals in the system's ANSI code page (the example's
   `CMakeLists.txt` sets it).
 - **MinGW-w64.** Link the runtime statically (`-static`), as the example does.
-- **GCC and Clang on Linux.** Build with `-fvisibility=hidden` so that only the three functions leave the library.
+- **GCC and Clang on Linux.** Build with `-fvisibility=hidden` so that only the three functions leave the library. The guide also asks for the C++ runtime to be linked statically
+  (`-static-libstdc++ -static-libgcc`, with `-Wl,--exclude-libs,ALL` so that what it adds does not leave the library either; [`build-dist.py --static-runtime`](#building-a-distribution) does that). The examples' own CMake
+  build links `libstdc++` dynamically, which is fine on the machine that built them; a library built for others is best built on the oldest distribution you mean to support.
 - A callback must never let a C++ exception out. The callbacks you give to `dcapi2.hpp` are wrapped so that one is caught; in an `extern "C"` function of your own, catch it yourself.
 
 ## Your own plugin
@@ -194,7 +219,7 @@ python tools/sync-from-nox.py --check      # what differs; changes nothing
 python tools/sync-from-nox.py              # copy what differs
 ```
 
-The tool looks for the NoxDC++ source in `../NoxDCPlusPlus-Source`; `--nox <folder>` names another. A file that has changes here that git has not committed is kept as it is
+The seven examples after `hello`, `examples/common/`, `cmake/` and `tests/` exist only in this repository: the tool does not know them. The tool looks for the NoxDC++ source in `../NoxDCPlusPlus-Source`; `--nox <folder>` names another. A file that has changes here that git has not committed is kept as it is
 (commit or discard the change, or use `--force`), so an edit made in this folder is never lost silently. `README.md`, `LICENSE`, `CMakeLists.txt` and the other files that
 exist only here are never touched.
 

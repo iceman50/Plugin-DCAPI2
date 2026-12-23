@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The manifest of the Chat Highlighter example. dcext2-pack.py adds the <Plugin> elements (one per binary it is given)
+	and the <Files> element (one per extra file); everything else is written here.
+-->
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{ae66e769-869a-47ae-b4e8-10497b701a9e}</UUID>
+	<Name>Chat Highlighter</Name>
+	<Version>1.0.0</Version>
+	<Author>NoxDC++</Author>
+	<Description>Makes what you care about in chat easy to see, and a few useful things clickable.
+
+Your names (your nick on the hub, and any others you list) are shown in bold and a colour, and so are your keywords. A root hash (TTH) that somebody pastes becomes a magnet link. "#123" becomes a link to that issue, if you give the address of your tracker. ":fire:" and other shortcodes become emoji, if you turn that on.
+
+It only changes how a message is shown: nothing that is sent, saved or logged is changed, and no message is hidden.
+
+It asks to decorate chat (chat.intercept) and to see your nick on each hub (hub.read). It cannot send chat, read private messages or use the network.</Description>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
+	<Ui>optional</Ui>
+	<Capabilities>
+		<Capability>chat.intercept</Capability>
+		<Capability>hub.read</Capability>
+	</Capabilities>
+	<Settings>
+		<Setting Key="own_nick" Type="bool" Label="Highlight your nick on each hub" Help="Your nick on the hub a message is in, whatever it is there." Default="1"/>
+		<Setting Key="names" Type="string" Label="Other names that mean you" Help="Separate with ; (for example: Bob;Robert). Matched as whole words, ignoring case." Default=""/>
+		<Setting Key="mention_color" Type="choice" Label="Colour for your names" Help="Your names are also shown in bold." Default="orange">
+			<Choice Value="orange" Label="Orange"/>
+			<Choice Value="red" Label="Red"/>
+			<Choice Value="green" Label="Green"/>
+			<Choice Value="blue" Label="Blue"/>
+			<Choice Value="magenta" Label="Magenta"/>
+			<Choice Value="teal" Label="Teal"/>
+			<Choice Value="none" Label="Bold only"/>
+		</Setting>
+		<Setting Key="keywords" Type="string" Label="Keywords" Help="Separate with ;. Ignoring case. Start one with = to match whole words only (for example: =linux;ubuntu)." Default=""/>
+		<Setting Key="keyword_color" Type="choice" Label="Colour for keywords" Default="teal">
+			<Choice Value="orange" Label="Orange"/>
+			<Choice Value="red" Label="Red"/>
+			<Choice Value="green" Label="Green"/>
+			<Choice Value="blue" Label="Blue"/>
+			<Choice Value="magenta" Label="Magenta"/>
+			<Choice Value="teal" Label="Teal"/>
+			<Choice Value="none" Label="Bold only"/>
+		</Setting>
+		<Setting Key="tth_links" Type="bool" Label="Make root hashes (TTH) links" Help="A 39-character hash that somebody pastes becomes a magnet link you can click." Default="1"/>
+		<Setting Key="issue_url" Type="string" Label="Address of issues, for #123" Help="An https address with {} where the number goes, for example https://github.com/owner/repo/issues/{} . Empty: #123 is left alone." Default=""/>
+		<Setting Key="emoji" Type="bool" Label="Show emoji for :shortcodes:" Help="For example :fire: :tada: :thumbsup: :eyes: :rocket:. Your font must be able to show emoji." Default="0"/>
+	</Settings>
+</dcext2>

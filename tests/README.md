@@ -1,0 +1,51 @@
+# Tests
+
+The tests of the [examples](../examples/): one suite per plugin, a suite for the helpers they share, and the stand-in for NoxDC++ they run against.
+
+```text
+cmake -S . -B build -DDCAPI2_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure          # add -C Release with a Visual Studio generator
+```
+
+`-DDCAPI2_WERROR=ON` builds the tests with warnings as errors too, as the examples are. The whole run takes about half a minute; a few tests wait on real time on purpose
+(the host's rate limits are measured in seconds).
+
+| Test | What it runs |
+| --- | --- |
+| `hello`, `buddy`, `highlighter`, `filter`, `butler`, `stats`, `releases`, `wiretap` | The real library of that example, loaded and driven through the stand-in: describe, start, events, commands, menus, settings, stop. |
+| `util`, `util_no_from_chars` | `examples/common/` on its own (text, searching, time, JSON), the second time with the fallback that does not use `std::from_chars` for numbers. |
+
+A suite is `test_<name>.cpp` and takes two arguments: this repository and the folder with the built library (CMake passes both). `ctest -R buddy` runs one; running the program
+with a third argument runs a single test of it.
+
+## The stand-in (`mockhost.hpp`, `mockhost.cpp`)
+
+It loads a plugin's library as the program does (`LoadLibrary` or `dlopen`), runs `dcapi2_plugin_describe`, checks the description against the manifest (the capability mask and the UUID
+must match), and then plays the host: it implements the table of functions and delivers events. It follows the rules of the program as they are written in its source (`dcpp/plugins/`):
+
+- every call is checked against the capabilities the user granted, and the plugin's calls are recorded, so a test can say which capabilities a plugin really used (every example uses every
+  capability its manifest lists: `listed and never used [(none)]` in a run's output);
+- text must be UTF-8 without control characters; sizes are limited (notification title 128 bytes and text 512, a log line 4096, a configuration string 64 KiB); records are packed into the
+  caller's buffer, and a buffer that is too small is reported;
+- the call rates are enforced in real time, among them `notify` and `play_sound` (5 per 10 seconds together), `log_append` (500 per second) and the system log (50 per second);
+- observers run in order on one dispatcher thread, commands and menu callbacks on a UI thread, and interceptors on the thread that produced the event (a test can say which thread each ran on).
+  The observer queue is capped at 20,000 events, and what does not fit is dropped; the stand-in does not model the 8 MiB limit, and it does not tell the plugin about a drop by itself: a
+  test sends `DCAPI2_EV_DROPPED` with `emitDropped`, to see what the plugin does with it;
+- stopping works as it does: the host takes the subscriptions, commands, menu items, logs and requests away first, so the plugin's own releases answer `DCAPI2_E_STATE`. `CHECK_STOPPED_CLEANLY`
+  separates that from a real mistake;
+- HTTP requests are not sent: the test completes them (`completeHttp`) with the status and body it wants.
+
+A test builds a world (hubs, users, a queue, statistics), starts the plugin, makes things happen (`chat`, `emitUserOnline`, `runCommand`, `clickMenu`, `userSetting`, `emitTimerMinute`, ...), waits for the
+dispatcher (`sync`), and checks what the plugin did (`sent`, `notices`, `logLinesOf`, `httpCalls`, `queueOps`, the files in its data folder). `testing.hpp` is the whole test frame.
+
+## What this does not tell you
+
+- **It is not NoxDC++.** The stand-in is written from the header, the guide and a reading of the program's source. Where the two disagree the program is right, and only running the plugin in the
+  program (in a test profile) can show it.
+- It runs on one machine's clock and scheduler. The suites poll for results with generous limits; a very loaded machine can make a timing-dependent check fail without a plugin being wrong.
+  `who_is_online` of the Buddy Alert suite failed once in a single Linux run and not again in more than a thousand reruns (alone, in full runs, and with the CPU under load); the cause was not found.
+- The size guard of Wire Tap for large network events cannot be reached through the stand-in, and the comma-decimal-locale branch of the `strtod` fallback in `mini_json.hpp` has never run.
+- The sanitizer runs behind the claims in [examples/README.md](../examples/README.md#what-has-been-checked-and-what-has-not) (AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer on Linux) were made by
+  compiling these same sources with the sanitizer flags; there is no CMake option for it. A sanitizer build needs the examples built the same way, and without the static C++ runtime.
+- The tests build with GCC (MinGW-w64 13, GCC 14) and MSVC 19.51 (`/W4 /WX /permissive-`). Clang has not been tried.

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The manifest of the Chat Filter example. dcext2-pack.py adds the <Plugin> elements (one per binary it is given)
+	and the <Files> element (one per extra file); everything else is written here.
+-->
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{82b33619-6d66-49b1-a63c-0b0b6f8b3384}</UUID>
+	<Name>Chat Filter</Name>
+	<Version>1.0.0</Version>
+	<Author>NoxDC++</Author>
+	<Description>Keeps the chat you read free of what you do not want to read, and keeps a record of what it hid.
+
+It can hide a message that contains words you list, cover those words with asterisks, hide a message that somebody has just posted again, and hide what somebody posts faster than you allow. It does nothing until you fill in a setting. It never touches what you write yourself, nor what the people on your "never filter" list write, and every message it hides or changes is listed, with the reason, in the Chat Filter tab. /chatfilter pause stops it for a while.
+
+It asks to change chat (chat.intercept), to know your nick on each hub (hub.read), to open its tab (ui.view) and to show a notification when you use its command (ui.notify). It cannot send chat or use the network.</Description>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
+	<Ui>optional</Ui>
+	<Capabilities>
+		<Capability>chat.intercept</Capability>
+		<Capability>hub.read</Capability>
+		<Capability>ui.view</Capability>
+		<Capability>ui.notify</Capability>
+	</Capabilities>
+	<Settings>
+		<Setting Key="hide" Type="string" Label="Hide messages that contain" Help="Words or phrases, separated by ; (for example: free money;=spam). Ignoring case. Start one with = to match whole words only. Each is 2 to 48 bytes; at most 32 are read." Default=""/>
+		<Setting Key="mask" Type="string" Label="Cover these words with asterisks" Help="The same form as above. The rest of the message is shown." Default=""/>
+		<Setting Key="allow" Type="string" Label="Never filter these nicks" Help="Nicks, separated by ; (ignoring case). What they write is shown as it is." Default=""/>
+		<Setting Key="repeats" Type="bool" Label="Hide a message that was just posted again" Help="When the same person posts the same message (12 characters or more) within a minute, the repeat is hidden." Default="0"/>
+		<Setting Key="flood" Type="int" Label="Most messages a person may post in ten seconds" Help="Messages beyond it are hidden until they are slower. 0 means no limit." Min="0" Max="60" Default="0"/>
+		<Setting Key="private" Type="bool" Label="Filter private messages too" Help="Off: only the chat of hubs is filtered." Default="0"/>
+		<Setting Key="record" Type="bool" Label="List what was hidden in the Chat Filter tab" Help="Each hidden or changed message, with the person and the reason." Default="1"/>
+	</Settings>
+</dcext2>

@@ -1,0 +1,13 @@
+# Copyright (C) 2026 iceman50
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The symbols a plugin library on Linux exports: the three entry points of the API, and nothing else. (-fvisibility=hidden does
+# not cover everything: a template's static object from a system header keeps its default visibility.)
+{
+  global:
+    dcapi2_plugin_describe;
+    dcapi2_plugin_start;
+    dcapi2_plugin_stop;
+  local:
+    *;
+};

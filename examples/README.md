@@ -1,0 +1,85 @@
+# Examples
+
+Eight plugins that use DCAPI2 for things a user would want. [`hello`](hello/) is the small one to start from; the other seven each do one useful job and, between them, show
+every part of the API a plugin author is likely to reach for: observers, interceptors, commands, menus, log tabs, notifications and sounds, settings, timers, the queue,
+the network tap, and HTTP.
+
+Every plugin has a header comment that says what it shows of the API and why it is written the way it is. Read the one for the part you need.
+
+| Example | What it does | What it shows | Asks for |
+| --- | --- | --- | --- |
+| [`hello`](hello/) | Says hello. | The smallest complete plugin: a command, an observer, settings, menu items, a log tab and a notification. | `chat.read`, `chat.write`, `hub.read` and the UI capabilities |
+| [`buddy-alert`](buddy-alert/) | Tells you when someone on your buddy list comes online, in any hub. A menu item in the context menu of a user adds or removes a buddy. | A busy observer (every user of a hub arrives at once), a user context menu, values the plugin keeps itself, a timer used to batch alerts, a notification and a sound shipped in the package. | `hub.read`, `ui.menu`, `ui.view`, `ui.notify` |
+| [`chat-highlighter`](chat-highlighter/) | Makes your names and keywords stand out in chat; turns a pasted TTH into a magnet link, `#123` into an issue link, and (if you like) `:fire:` into an emoji. | The decorate interceptor: it changes only what is shown, never what is sent or stored. It runs on someone else's thread, so it reads its settings in a pointer copy and calls nothing. | `chat.intercept`, `hub.read` |
+| [`chat-filter`](chat-filter/) | Hides messages that contain words you list, covers words with asterisks, hides repeats and floods, and records everything it hid in a tab. `/chatfilter pause\|resume\|status\|clear`. | Interceptors that drop or rewrite a message (`PASS`, `CONSUME`, `REPLACE`), linear-time matching of text that strangers wrote, bounds on everything it remembers. | `chat.intercept`, `hub.read`, `ui.view`, `ui.notify` |
+| [`download-butler`](download-butler/) | Gives each download a priority by file type or size, tells you once when downloads finish, and tells you about one that has stopped moving. `/butler status\|rules`. | The queue events and `queue_set_priority`, respecting a priority the user chose, summarising ten thousand events in a few lines. | `queue.read`, `queue.write`, `ui.view`, `ui.notify` |
+| [`stats-logger`](stats-logger/) | Appends a line of the client's numbers to a CSV file once a minute (one file a month, old months deleted). `/statslog` shows the numbers to you; `/statslog share` sends them to the chat, only when you ask. | `core_stats`, timers that carry the time, the plugin's own data folder, `chat_local` against `chat_send`. Works without a window, in `noxdcppd`. | `core.stats`, `chat.write` |
+| [`release-watcher`](release-watcher/) | Looks at the releases of up to five GitHub repositories and tells you when there is a new one. `/releases check\|status`. | `http_get` (HTTPS, GET only, hosts listed in the manifest), reading JSON that came from outside with limits, remembering what was seen across restarts, a polite use of someone else's rate limit. | `http`, `ui.view`, `ui.notify` |
+| [`wire-tap`](wire-tap/) | Shows the protocol lines your client sends and receives, in a tab. Off until you start it; stops by itself. `/wiretap on\|off\|status`. | The network tap: one observer for each kind of line, the host cutting lines before they are queued, redaction by the host, rate limits, and how to be careful with something this revealing. | `net.tap`, `ui.view`, `ui.menu` |
+
+Some choices worth knowing about:
+
+- **`/statslog`, not `/stats`.** The program has a `/stats` command of its own.
+- **Wire Tap never asks for `net.tap.credentials`.** The host removes the hub password (`HPAS`, `$MyPass`) and the private ID and key parameters from each line before the
+  plugin sees it. Chat and private messages are on the wire too, so by default the plugin shows only that there was one and how long it was. Searches and addresses are
+  shown, because that is what the tool is for. Nothing is written to a file, and a setting cannot turn capture on: only the menu item or `/wiretap on` does.
+- **Release Watcher** reads public data and sends nothing of yours: no token, no cookie. The first time it sees a repository it only remembers the latest release.
+- **Stats Logger and Download Butler** write only to their own data folder and the queue, and only what the setting says. The butler never removes a download.
+
+## Build, pack, install
+
+You need a C++17 compiler, CMake 3.16 or newer, and Python 3 (see the [README](../README.md#quick-start) for each platform). From the top of this repository:
+
+```text
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target dcext2_all
+```
+
+`dcext2_all` builds all eight; `--target <name>_dcext2` builds one (for example `wire_tap_dcext2`). The packages are `build/examples/<folder>/<name>.dcext2`. Install one with
+**File > Plugins > Add**; NoxDC++ shows what it asks for first. Use a test profile, as the [README](../README.md#quick-start) says.
+
+Add `-DDCAPI2_WERROR=ON` to build with warnings as errors, as the examples were built.
+
+## How they are built
+
+Each folder has a `CMakeLists.txt` of a few lines that calls `dcapi2_add_plugin` from [`cmake/dcapi2_plugin.cmake`](../cmake/dcapi2_plugin.cmake): one shared library, the
+static C++ runtime (on Windows; on Linux the system's `libstdc++`, unless [`tools/build-dist.py --static-runtime`](../tools/build-dist.py) links it in), hidden symbols (and on Linux a linker version script, so that only the
+three entry points leave the library), and a target that packs the `.dcext2`. [`common/`](common/) has what several of them share:
+
+| File | What it has |
+| --- | --- |
+| `plugin_util.hpp` | Text that came from strangers: UTF-8 checks, `clean()` (what is safe to show), case-insensitive search without regular expressions, needle lists, `split`, `format_utc`. |
+| `plugin_support.hpp` | `Snapshot<T>` (an immutable settings object that callbacks read without a lock), `notify()` with the host's shared allowance (`NotifyBudget`), `OwnNicks`, `LogTab`. |
+| `mini_json.hpp` | A strict JSON reader for what `http_get` brings back: depth and size limits, no reading past the end. |
+| `make_sounds.py` | Writes the two short sounds (`buddy.wav`, `done.wav`) from nothing, so that they have no source other than the script. |
+
+## Rules all of them follow
+
+These are the rules of the guide, applied; they are the part to copy.
+
+- **Ask for as little as possible**, and keep the capability mask of the library equal to the manifest's.
+- **What a stranger wrote is data.** Names, messages, tags and release notes are cleaned before they are shown, searched in linear time (no regular expressions), and read
+  only as far as a limit. A link is built from a validated template and validated pieces.
+- **Everything is bounded**: patterns, tables, queues, lines per second, bytes read, and the time a request may take. Where a limit is reached the plugin says so once.
+- **Respect the host's limits** (five notifications and sounds in ten seconds, 50 log lines a second): the plugins batch, and make one notification for a group of events.
+- **Callbacks never throw into the host, and an interceptor never calls it.** State that callbacks share is behind a short lock, an atomic, or an immutable snapshot that is
+  replaced whole. A lock is not held while the host is called, with one deliberate exception: Wire Tap's lock around starting and stopping capture, which no callback that
+  sees traffic ever takes (its header says why that is safe).
+- **Work without a window.** Where there is no interface (`noxdcppd`) the plugins write to the system log, or, when a window is the whole point (Wire Tap), say so and do
+  nothing.
+- **Say what is wrong, once.** A refusal (`DCAPI2_E_DENIED`), a limit, or a bad setting is reported in words, and a plugin that cannot do what it was installed for still
+  starts.
+
+## What has been checked, and what has not
+
+Built against this repository's `include/dcapi2.h` with MinGW-w64 GCC 13 and MSVC 19.51 (`/W4 /WX /permissive-`, `/MT`) on Windows and GCC 14 on Linux, with warnings as errors. Each plugin was run through a test of its own
+against a **stand-in for the host** (a program that implements the host table and delivers events), including several threads and hostile input, and under
+AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer on Linux. The tests are in [`tests/`](../tests/) (`-DDCAPI2_BUILD_TESTS=ON`, then `ctest`); [`tests/README.md`](../tests/README.md) says what the
+stand-in does and does not do. The sanitizer runs were made with a build of the same sources and are not part of the CMake setup. Each packaged manifest was checked against `schemas/dcext2.xsd` and by `tools/dcext2-pack.py`; every
+capability a manifest lists is one the plugin's calls were checked against, and the library's capability mask equals the manifest's.
+
+- **They have not been run in NoxDC++ itself.** The stand-in follows the header and the guide, and the way the host behaves was read from its source, but only the program
+  can say that the two agree. Install them in a test profile first.
+- Clang and arm64 have not been tried. The tests ran against the MSVC-built libraries on Windows (x64) and against the GCC-built ones on Linux (x64).
+- One test (`who_is_online` of Buddy Alert) failed once in a single run on Linux and has not failed since, in over a thousand reruns; the cause was not found.
+- These files exist only here: [`tools/sync-from-nox.py`](../tools/sync-from-nox.py) does not copy or touch them.
