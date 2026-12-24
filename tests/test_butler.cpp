@@ -24,31 +24,38 @@
 #include <ctime>
 #include <thread>
 
+using std::stoi, std::string, std::to_string;
+using std::vector;
+using std::atomic, std::thread;
+using std::cerr;
+namespace chrono = std::chrono;
+namespace this_thread = std::this_thread;
+
 using namespace mock;
 
 namespace {
 
-const std::string kDir = "C:/Downloads/";
+const string kDir = "C:/Downloads/";
 const uint64_t kT0 = 1800000000;      // a time, as the utc of a timer event
 
 struct World {
 	Mock m;
 	explicit World(Options o = options("download-butler", "download_butler")) : m(std::move(o)) {
-		std::string error;
-		if(!m.load(error)) { std::cerr << "load failed: " << error << "\n"; std::exit(3); }
+		string error;
+		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 	}
 	void startOk() { const auto st = m.start(); CHECK_EQ(st, DCAPI2_OK); m.emitUiReady(); m.sync(); }
-	void set(const std::string& key, const std::string& value) { CHECK_EQ(m.userSetting(key, value), DCAPI2_OK); m.sync(); }
+	void set(const string& key, const string& value) { CHECK_EQ(m.userSetting(key, value), DCAPI2_OK); m.sync(); }
 	void tick() { m.emitTimerSecond(kT0); m.sync(); }
 	void minute(uint64_t utc) { m.emitTimerMinute(utc); m.sync(); }
 
-	QueueItem item(const std::string& name, uint64_t size = 1000, int priority = 3, uint32_t flags = 0) {
+	QueueItem item(const string& name, uint64_t size = 1000, int priority = 3, uint32_t flags = 0) {
 		QueueItem q;
 		q.target = kDir + name; q.size = size; q.priority = priority; q.flags = flags; q.tth = flags & DCAPI2_QUEUEF_FILE_LIST ? "" : "LWPNACQDBZRYXW3VHJVCJ64QBZNGHOHHHZWCLNQ";
 		return q;
 	}
 	// Queue the item and tell the plugin, as the program does.
-	QueueItem add(const std::string& name, uint64_t size = 1000, int priority = 3, uint32_t flags = 0) {
+	QueueItem add(const string& name, uint64_t size = 1000, int priority = 3, uint32_t flags = 0) {
 		auto q = item(name, size, priority, flags);
 		m.addQueueItem(q);
 		m.emitQueue(DCAPI2_EV_QUEUE_ADDED, q);
@@ -56,12 +63,12 @@ struct World {
 	}
 	void finish(const QueueItem& q) { m.removeQueueItem(q.target); m.emitQueue(DCAPI2_EV_QUEUE_FINISHED, q); }
 
-	std::vector<std::string> lines() { tick(); return m.logLinesOf("Download Butler"); }
-	bool said(const std::string& part) { for(const auto& l: m.logLinesOf("Download Butler")) if(l.find(part) != std::string::npos) return true; return false; }
-	int lastPriority(const std::string& target) {
+	vector<string> lines() { tick(); return m.logLinesOf("Download Butler"); }
+	bool said(const string& part) { for(const auto& l: m.logLinesOf("Download Butler")) if(l.find(part) != string::npos) return true; return false; }
+	int lastPriority(const string& target) {
 		int found = -1;
-		const std::string prefix = "priority " + target + " ";
-		for(const auto& op: m.queueOps) if(op.compare(0, prefix.size(), prefix) == 0) found = std::stoi(op.substr(prefix.size()));
+		const string prefix = "priority " + target + " ";
+		for(const auto& op: m.queueOps) if(op.compare(0, prefix.size(), prefix) == 0) found = stoi(op.substr(prefix.size()));
 		return found;
 	}
 	size_t opCount() { return m.queueOps.size(); }
@@ -71,7 +78,7 @@ struct World {
 
 TEST(describe_and_start) {
 	World w;
-	CHECK_EQ(w.m.describedName, std::string("Download Butler"));
+	CHECK_EQ(w.m.describedName, string("Download Butler"));
 	w.startOk();
 	CHECK(w.m.subscriptions() >= 7);
 	CHECK_EQ(w.m.commandNames().size(), size_t(1));
@@ -193,8 +200,8 @@ TEST(rules_are_read_with_care) {
 TEST(only_so_many_extensions_are_read) {
 	World w;
 	w.startOk();
-	std::string rules = "e0";
-	for(int i = 1; i < 100; ++i) rules += ",e" + std::to_string(i);
+	string rules = "e0";
+	for(int i = 1; i < 100; ++i) rules += ",e" + to_string(i);
 	w.set("rules", rules + "=highest");
 	const auto a = w.add("f.e63");
 	const auto b = w.add("f.e64");
@@ -207,7 +214,7 @@ TEST(only_so_many_extensions_are_read) {
 TEST(a_big_batch_is_summarised_not_listed) {
 	World w;
 	w.startOk();
-	for(int i = 0; i < 3000; ++i) w.add("file" + std::to_string(i) + (i % 3 ? ".nfo" : ".iso"));
+	for(int i = 0; i < 3000; ++i) w.add("file" + to_string(i) + (i % 3 ? ".nfo" : ".iso"));
 	w.m.sync();
 	const auto lines = w.lines();
 	CHECK_EQ(lines.size(), size_t(3));                         // two summaries, and the warning that only 1000 are watched
@@ -231,10 +238,10 @@ TEST(finished_downloads_are_announced_once) {
 	w.finish(a);
 	w.tick();
 	CHECK_EQ(w.m.notices.size(), size_t(1));
-	CHECK_EQ(w.m.notices[0].title, std::string("Download finished"));
-	CHECK_EQ(w.m.notices[0].text, std::string("one.mkv"));
+	CHECK_EQ(w.m.notices[0].title, string("Download finished"));
+	CHECK_EQ(w.m.notices[0].text, string("one.mkv"));
 	CHECK_EQ(w.m.sounds.size(), size_t(1));
-	CHECK_EQ(w.m.sounds[0], std::string("done.wav"));
+	CHECK_EQ(w.m.sounds[0], string("done.wav"));
 	CHECK(w.said("Finished: one.mkv"));
 	w.tick();
 	CHECK_EQ(w.m.notices.size(), size_t(1));
@@ -245,14 +252,14 @@ TEST(finished_downloads_are_announced_once) {
 TEST(many_that_finish_together_make_one_notification_and_one_sound) {
 	World w;
 	w.startOk();
-	std::vector<QueueItem> items;
-	for(int i = 0; i < 120; ++i) items.push_back(w.add("movie" + std::to_string(i) + ".mkv"));
+	vector<QueueItem> items;
+	for(int i = 0; i < 120; ++i) items.push_back(w.add("movie" + to_string(i) + ".mkv"));
 	w.m.clearOutput();
 	for(const auto& q: items) w.finish(q);
 	w.tick();
 	CHECK_EQ(w.m.notices.size(), size_t(1));
 	CHECK_EQ(w.m.sounds.size(), size_t(1));
-	CHECK_EQ(w.m.notices[0].title, std::string("120 downloads finished"));
+	CHECK_EQ(w.m.notices[0].title, string("120 downloads finished"));
 	CHECK_CONTAINS(w.m.notices[0].text, "movie0.mkv, movie1.mkv, movie2.mkv, movie3.mkv and 116 more");
 	CHECK_EQ(w.m.countStatus(DCAPI2_E_LIMIT), size_t(0));
 	CHECK_NO_MISTAKES(w.m);
@@ -272,10 +279,10 @@ TEST(an_announcement_that_comes_too_soon_waits) {
 	w.tick();
 	w.tick();
 	CHECK_EQ(w.m.notices.size(), size_t(1));
-	std::this_thread::sleep_for(std::chrono::milliseconds(6200));
+	this_thread::sleep_for(chrono::milliseconds(6200));
 	w.tick();
 	CHECK_EQ(w.m.notices.size(), size_t(2));
-	CHECK_EQ(w.m.notices[1].text, std::string("second.mkv"));
+	CHECK_EQ(w.m.notices[1].text, string("second.mkv"));
 	CHECK_EQ(w.m.countStatus(DCAPI2_E_LIMIT), size_t(0));
 	w.m.stop();
 }
@@ -317,9 +324,9 @@ TEST(names_of_strangers_are_cleaned) {
 	w.tick();
 	CHECK_EQ(w.m.notices.size(), size_t(1));
 	for(const char c: w.m.notices[0].text) CHECK(static_cast<unsigned char>(c) >= 0x20);
-	CHECK(w.m.notices[0].text.find("\xE2\x80\xAE") == std::string::npos);
+	CHECK(w.m.notices[0].text.find("\xE2\x80\xAE") == string::npos);
 	for(const auto& l: w.m.logLinesOf("Download Butler")) for(const char c: l) CHECK(static_cast<unsigned char>(c) >= 0x20);
-	w.add(std::string(900, 'n') + ".nfo");
+	w.add(string(900, 'n') + ".nfo");
 	w.m.sync();
 	w.lines();
 	CHECK_NO_MISTAKES(w.m);
@@ -340,7 +347,7 @@ TEST(a_stalled_download_is_reported_once) {
 	CHECK(w.m.notices.empty());
 	w.minute(kT0 + 31 * 60);
 	CHECK_EQ(w.m.notices.size(), size_t(1));
-	CHECK_EQ(w.m.notices[0].title, std::string("Download stalled"));
+	CHECK_EQ(w.m.notices[0].title, string("Download stalled"));
 	CHECK(w.said("Stalled for 31m"));
 	CHECK(w.said("slow.mkv (10% of 1000 B, 1 source)"));
 	w.minute(kT0 + 40 * 60);                          // not again
@@ -424,15 +431,15 @@ TEST(a_moved_download_is_still_watched) {
 TEST(only_so_many_downloads_are_watched) {
 	World w;
 	w.startOk();
-	for(int i = 0; i < 1200; ++i) w.add("f" + std::to_string(i) + ".mkv");
+	for(int i = 0; i < 1200; ++i) w.add("f" + to_string(i) + ".mkv");
 	w.m.sync();
 	w.m.runCommand("/butler status");
 	CHECK(w.said("1000 downloads watched"));
 	size_t warnings = 0;
-	for(const auto& l: w.m.logLinesOf("Download Butler")) if(l.find("are not watched for stalling") != std::string::npos) ++warnings;
+	for(const auto& l: w.m.logLinesOf("Download Butler")) if(l.find("are not watched for stalling") != string::npos) ++warnings;
 	CHECK_EQ(warnings, size_t(1));
 	// room again once some go
-	for(int i = 0; i < 100; ++i) w.m.emitQueue(DCAPI2_EV_QUEUE_REMOVED, w.item("f" + std::to_string(i) + ".mkv"));
+	for(int i = 0; i < 100; ++i) w.m.emitQueue(DCAPI2_EV_QUEUE_REMOVED, w.item("f" + to_string(i) + ".mkv"));
 	w.add("again.mkv");
 	w.m.sync();
 	w.m.runCommand("/butler status");
@@ -458,10 +465,10 @@ TEST(without_queue_write_it_says_so_once) {
 	o.deny.insert("queue.write");
 	World w(std::move(o));
 	w.startOk();
-	for(int i = 0; i < 5; ++i) w.add("f" + std::to_string(i) + ".nfo");
+	for(int i = 0; i < 5; ++i) w.add("f" + to_string(i) + ".nfo");
 	w.m.sync();
 	size_t warnings = 0;
-	for(const auto& l: w.m.logLinesOf("Download Butler")) if(l.find("cannot set a priority") != std::string::npos) ++warnings;
+	for(const auto& l: w.m.logLinesOf("Download Butler")) if(l.find("cannot set a priority") != string::npos) ++warnings;
 	CHECK_EQ(warnings, size_t(1));
 	w.m.stop();
 }
@@ -472,7 +479,7 @@ TEST(without_queue_read_it_refuses_to_start) {
 	World w(std::move(o));
 	CHECK(w.m.start() != DCAPI2_OK);
 	bool said = false;
-	for(const auto& l: w.m.systemLog) if(l.find("cannot watch the queue") != std::string::npos) said = true;
+	for(const auto& l: w.m.systemLog) if(l.find("cannot watch the queue") != string::npos) said = true;
 	CHECK(said);
 	w.m.stop();
 }
@@ -488,8 +495,8 @@ TEST(in_the_daemon_everything_goes_to_the_system_log) {
 	w.tick();
 	bool set = false, finished = false;
 	for(const auto& l: w.m.systemLog) {
-		if(l.find("set to priority highest") != std::string::npos) set = true;
-		if(l.find("Finished: a.nfo") != std::string::npos) finished = true;
+		if(l.find("set to priority highest") != string::npos) set = true;
+		if(l.find("Finished: a.nfo") != string::npos) finished = true;
 	}
 	CHECK(set);
 	CHECK(finished);
@@ -501,17 +508,17 @@ TEST(in_the_daemon_everything_goes_to_the_system_log) {
 TEST(it_holds_up_under_load_and_changes) {
 	World w;
 	w.startOk();
-	std::atomic<bool> stop { false };
-	std::thread ui([&] {
+	atomic<bool> stop { false };
+	thread ui([&] {
 		for(int i = 0; !stop; ++i) {
 			w.m.runCommand(i % 2 ? "/butler status" : "/butler rules");
 			w.m.userSetting("rules", i % 3 ? "nfo=highest" : "nfo=low;mkv=high");
 			w.m.userSetting("stall_minutes", i % 2 ? "1" : "30");
-			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+			this_thread::sleep_for(chrono::milliseconds(2));
 		}
 	});
 	for(int i = 0; i < 1500; ++i) {
-		auto q = w.add("f" + std::to_string(i) + (i % 2 ? ".nfo" : ".mkv"));
+		auto q = w.add("f" + to_string(i) + (i % 2 ? ".nfo" : ".mkv"));
 		if(i % 3 == 0) w.finish(q);
 		if(i % 100 == 0) { w.m.emitTimerMinute(kT0 + i * 60); w.m.emitTimerSecond(kT0 + i); }
 	}
@@ -527,7 +534,7 @@ TEST(it_can_be_stopped_and_started_again) {
 	World w;
 	for(int round = 0; round < 3; ++round) {
 		w.startOk();
-		w.add("r" + std::to_string(round) + ".nfo");
+		w.add("r" + to_string(round) + ".nfo");
 		w.m.sync();
 		w.m.stop();
 		CHECK_EQ(w.m.subscriptions(), size_t(0));

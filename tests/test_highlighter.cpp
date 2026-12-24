@@ -23,30 +23,38 @@
 #include <chrono>
 #include <thread>
 
+using std::string, std::to_string;
+using std::pair, std::vector;
+using std::atomic, std::lock_guard, std::mutex, std::thread;
+using std::sort;
+using std::cerr;
+namespace chrono = std::chrono;
+namespace this_thread = std::this_thread;
+
 using namespace mock;
 
 namespace {
 
-const std::string kTth = "LWPNACQDBZRYXW3VHJVCJ64QBZNGHOHHHZWCLNQ";      // the root hash of an empty file: 39 characters, ends in Q
+const string kTth = "LWPNACQDBZRYXW3VHJVCJ64QBZNGHOHHHZWCLNQ";      // the root hash of an empty file: 39 characters, ends in Q
 
 struct World {
 	Mock m;
 	Hub* hub = nullptr;
 	explicit World(Options o = options("chat-highlighter", "chat_highlighter")) : m(std::move(o)) {
-		std::string error;
-		if(!m.load(error)) { std::cerr << "load failed: " << error << "\n"; std::exit(3); }
+		string error;
+		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		hub = &m.addHub("adc://hub.example.org:411", "Example Hub", "Bob");
 	}
 	void startOk() { const auto st = m.start(); CHECK_EQ(st, DCAPI2_OK); }
-	Verdict say(const std::string& text, const std::string& nick = "Alice", uint32_t flags = 0) { return m.decorate(hub->id, 77, nick, text, flags); }
-	void set(const std::string& key, const std::string& value) { CHECK_EQ(m.userSetting(key, value), DCAPI2_OK); m.sync(); }
+	Verdict say(const string& text, const string& nick = "Alice", uint32_t flags = 0) { return m.decorate(hub->id, 77, nick, text, flags); }
+	void set(const string& key, const string& value) { CHECK_EQ(m.userSetting(key, value), DCAPI2_OK); m.sync(); }
 };
 
 bool hasStyle(const Verdict& v, int32_t style, size_t start, size_t end, uint32_t arg = 0) {
 	for(const auto& op: v.ops) if(op.type == DecorateOp::Style && op.style == style && op.start == start && op.end == end && (style < DCAPI2_STYLE_COLOR || op.arg == arg)) return true;
 	return false;
 }
-bool hasLink(const Verdict& v, size_t start, size_t end, const std::string& url) {
+bool hasLink(const Verdict& v, size_t start, size_t end, const string& url) {
 	for(const auto& op: v.ops) if(op.type == DecorateOp::Link && op.start == start && op.end == end && op.text == url) return true;
 	return false;
 }
@@ -61,7 +69,7 @@ const uint32_t kOrange = 0xE07000, kTeal = 0x00909A;
 
 TEST(describe_and_start) {
 	World w;
-	CHECK_EQ(w.m.describedName, std::string("Chat Highlighter"));
+	CHECK_EQ(w.m.describedName, string("Chat Highlighter"));
 	w.startOk();
 	CHECK(w.m.subscriptions() >= 4);
 	CHECK_NO_MISTAKES(w.m);
@@ -167,7 +175,7 @@ TEST(a_name_wins_over_a_keyword_in_the_same_place) {
 TEST(a_root_hash_becomes_a_magnet_link) {
 	World w;
 	w.startOk();
-	const std::string link = "magnet:?xt=urn:tree:tiger:" + kTth;
+	const string link = "magnet:?xt=urn:tree:tiger:" + kTth;
 	auto v = w.say("get " + kTth + " now");
 	CHECK(hasLink(v, 4, 43, link));
 	CHECK_EQ(v.ops.size(), size_t(1));
@@ -222,11 +230,11 @@ TEST(a_bad_address_template_turns_the_feature_off) {
 		w.set("issue_url", t);
 		CHECK_EQ(w.say("#5").ops.size(), size_t(0));
 	}
-	w.set("issue_url", "https://example.org/" + std::string(300, 'a') + "/{}");
+	w.set("issue_url", "https://example.org/" + string(300, 'a') + "/{}");
 	CHECK_EQ(w.say("#5").ops.size(), size_t(0));
 	// a bad one is mentioned once, not once for every change of a setting
 	size_t warnings = 0;
-	for(const auto& l: w.m.systemLog) if(l.find("issue address is not used") != std::string::npos) ++warnings;
+	for(const auto& l: w.m.systemLog) if(l.find("issue address is not used") != string::npos) ++warnings;
 	CHECK(warnings >= 1);
 	w.set("issue_url", "https://example.org/{}");
 	CHECK_EQ(w.say("#5").ops.size(), size_t(1));
@@ -242,7 +250,7 @@ TEST(the_same_bad_address_is_reported_once) {
 	w.set("keywords", "b");
 	w.set("emoji", "1");
 	size_t warnings = 0;
-	for(const auto& l: w.m.systemLog) if(l.find("issue address is not used") != std::string::npos) ++warnings;
+	for(const auto& l: w.m.systemLog) if(l.find("issue address is not used") != string::npos) ++warnings;
 	CHECK_EQ(warnings, size_t(1));
 	w.m.stop();
 }
@@ -254,7 +262,7 @@ TEST(shortcodes_become_emoji_when_asked) {
 	w.set("emoji", "1");
 	auto v = w.say("good :fire: :TaDa: :+1:");
 	CHECK_EQ(count(v, DecorateOp::Replace), size_t(3));
-	CHECK_EQ(Mock::render("good :fire: :TaDa: :+1:", v.ops), std::string("good \xF0\x9F\x94\xA5 \xF0\x9F\x8E\x89 \xF0\x9F\x91\x8D"));
+	CHECK_EQ(Mock::render("good :fire: :TaDa: :+1:", v.ops), string("good \xF0\x9F\x94\xA5 \xF0\x9F\x8E\x89 \xF0\x9F\x91\x8D"));
 	// unknown names, other colons, times, addresses
 	CHECK_EQ(w.say(":nothing: 12:30:45 ::fire :fire :x :: : :a:b:").ops.size(), size_t(0));
 	CHECK_EQ(w.say("http://example.org/:fire:").ops.size(), size_t(0));
@@ -262,7 +270,7 @@ TEST(shortcodes_become_emoji_when_asked) {
 	CHECK_EQ(count(v, DecorateOp::Replace), size_t(2));
 	v = w.say(":a:fire:");
 	CHECK_EQ(count(v, DecorateOp::Replace), size_t(1));
-	CHECK_EQ(Mock::render(":a:fire:", v.ops), std::string(":a\xF0\x9F\x94\xA5"));
+	CHECK_EQ(Mock::render(":a:fire:", v.ops), string(":a\xF0\x9F\x94\xA5"));
 	CHECK_NO_MISTAKES(w.m);
 	w.m.stop();
 }
@@ -292,12 +300,12 @@ TEST(marks_never_overlap) {
 	w.set("emoji", "1");
 	w.set("issue_url", "https://example.org/{}");
 	// Whatever overlaps, no two marks share a byte and the host never refuses one.
-	const std::string texts[] = { "abcde", "xabcdex abcde abcde", ":abcde: #12 " + kTth, "bob #1 bob bob" };
+	const string texts[] = { "abcde", "xabcdex abcde abcde", ":abcde: #12 " + kTth, "bob #1 bob bob" };
 	for(const auto& text: texts) {
 		const auto v = w.say(text);
-		std::vector<std::pair<uint32_t, uint32_t>> ranges;
+		vector<pair<uint32_t, uint32_t>> ranges;
 		for(const auto& op: v.ops) ranges.push_back({ op.start, op.end });
-		std::sort(ranges.begin(), ranges.end());
+		sort(ranges.begin(), ranges.end());
 		for(size_t i = 1; i < ranges.size(); ++i) CHECK(ranges[i - 1].second <= ranges[i].first || ranges[i - 1] == ranges[i]);
 	}
 	CHECK_NO_MISTAKES(w.m);
@@ -321,12 +329,12 @@ TEST(hostile_text_cannot_break_it) {
 	w.set("keywords", "bob;\xC3\xA9t\xC3\xA9;a");
 	w.set("emoji", "1");
 	w.set("issue_url", "https://example.org/{}");
-	const std::string hostile[] = {
-		std::string("\xFF\xFE bob \x80\x80 bob\x80 #12\xC3 :fire:\xC3 \xC3"),
-		std::string("bob\0bob #1", 10),
+	const string hostile[] = {
+		string("\xFF\xFE bob \x80\x80 bob\x80 #12\xC3 :fire:\xC3 \xC3"),
+		string("bob\0bob #1", 10),
 		"\xC3\xA9t\xC3\xA9 \xC3\xA9t\xC3\xA9t\xC3\xA9 bob\xC3\xA9 \xE2\x80\xAE bob \xE2\x80\xAC",
-		std::string(5000, ':'), std::string(5000, '#'), std::string(3000, 'a') + " " + kTth,
-		std::string("\xF0\x9F\x98\x84") + "bob" + std::string("\xF0\x9F\x98\x84"),
+		string(5000, ':'), string(5000, '#'), string(3000, 'a') + " " + kTth,
+		string("\xF0\x9F\x98\x84") + "bob" + string("\xF0\x9F\x98\x84"),
 		"\xC3", "\x80", "bob\xC3",
 	};
 	for(const auto& text: hostile) {
@@ -343,7 +351,7 @@ TEST(a_flood_of_matches_is_bounded) {
 	w.set("keywords", "a");
 	w.set("emoji", "1");
 	w.set("issue_url", "https://example.org/{}");
-	std::string text;
+	string text;
 	for(int i = 0; i < 4000; ++i) text += "a #1 :fire: ";
 	const auto v = w.say(text);
 	CHECK(v.ops.size() <= 64 * 2);
@@ -356,7 +364,7 @@ TEST(a_long_message_is_read_only_so_far) {
 	World w;
 	w.startOk();
 	w.set("keywords", "needle");
-	std::string text(200 * 1024, 'x');
+	string text(200 * 1024, 'x');
 	text.replace(100, 6, "needle");
 	text.replace(150 * 1024, 6, "needle");
 	const auto v = w.say(text);
@@ -370,15 +378,15 @@ TEST(worst_case_text_takes_linear_time) {
 	World w;
 	w.startOk();
 	// Forty-eight patterns that almost match a text that nearly matches every one of them.
-	std::string list;
-	for(int i = 0; i < 40; ++i) list += std::string(46, 'a') + "b" + std::string(1, char('c' + i % 20)) + ";";
+	string list;
+	for(int i = 0; i < 40; ++i) list += string(46, 'a') + "b" + string(1, char('c' + i % 20)) + ";";
 	w.set("keywords", list.substr(0, list.size() - 1));
-	w.set("names", std::string(47, 'a') + "b;" + std::string(40, 'a') + "b");
-	const std::string text(250 * 1024, 'a');
-	const auto begin = std::chrono::steady_clock::now();
+	w.set("names", string(47, 'a') + "b;" + string(40, 'a') + "b");
+	const string text(250 * 1024, 'a');
+	const auto begin = chrono::steady_clock::now();
 	for(int i = 0; i < 20; ++i) w.say(text);
-	const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - begin).count();
-	std::cerr << "      20 worst-case messages of 250 KiB: " << ms << " ms\n";
+	const auto ms = chrono::duration_cast<chrono::milliseconds>(chrono::steady_clock::now() - begin).count();
+	cerr << "      20 worst-case messages of 250 KiB: " << ms << " ms\n";
 	CHECK(ms < 5000);
 	CHECK_NO_MISTAKES(w.m);
 	w.m.stop();
@@ -387,11 +395,11 @@ TEST(worst_case_text_takes_linear_time) {
 TEST(only_so_many_patterns_are_read) {
 	World w;
 	w.startOk();
-	std::string names;
-	for(int i = 0; i < 100; ++i) names += "name" + std::to_string(i) + ";";
-	names += std::string(500, 'z') + ";last";
+	string names;
+	for(int i = 0; i < 100; ++i) names += "name" + to_string(i) + ";";
+	names += string(500, 'z') + ";last";
 	w.set("names", names);
-	CHECK_EQ(w.say("name0 name15 name16 name99 last " + std::string(500, 'z')).ops.size(), size_t(2 * 2));      // 16 names are read; the others and the long one are not
+	CHECK_EQ(w.say("name0 name15 name16 name99 last " + string(500, 'z')).ops.size(), size_t(2 * 2));      // 16 names are read; the others and the long one are not
 	CHECK_NO_MISTAKES(w.m);
 	w.m.stop();
 }
@@ -405,7 +413,7 @@ TEST(without_hub_read_the_listed_names_still_work) {
 	CHECK_EQ(w.say("hey Bob").ops.size(), size_t(0));
 	CHECK_EQ(w.say("hey Carol").ops.size(), size_t(2));
 	bool said = false;
-	for(const auto& l: w.m.systemLog) if(l.find("hub.read was not granted") != std::string::npos) said = true;
+	for(const auto& l: w.m.systemLog) if(l.find("hub.read was not granted") != string::npos) said = true;
 	CHECK(said);
 	w.m.stop();
 }
@@ -416,9 +424,9 @@ TEST(it_runs_on_the_thread_of_the_caller_and_can_be_hammered) {
 	w.set("keywords", "alpha;=beta");
 	w.set("emoji", "1");
 	w.set("issue_url", "https://example.org/{}");
-	std::atomic<bool> stop { false };
-	std::atomic<size_t> total { 0 };
-	std::vector<std::thread> workers;
+	atomic<bool> stop { false };
+	atomic<size_t> total { 0 };
+	vector<thread> workers;
 	for(int t = 0; t < 4; ++t) workers.emplace_back([&] {
 		while(!stop) {
 			const auto v = w.say("Bob alpha beta #5 :fire: " + kTth);
@@ -429,17 +437,17 @@ TEST(it_runs_on_the_thread_of_the_caller_and_can_be_hammered) {
 	for(int i = 0; i < 60; ++i) {
 		w.m.userSetting("keywords", i % 2 ? "alpha;=beta" : "gamma");
 		w.m.userSetting("own_nick", i % 3 ? "1" : "0");
-		auto& h = w.m.addHub("adc://x" + std::to_string(i) + ".example.org:411", "x", "Nick" + std::to_string(i));
+		auto& h = w.m.addHub("adc://x" + to_string(i) + ".example.org:411", "x", "Nick" + to_string(i));
 		w.m.emitHubOnline(h);
 		if(i % 4 == 0) w.m.emitHubOffline(h);
-		std::this_thread::sleep_for(std::chrono::milliseconds(3));
+		this_thread::sleep_for(chrono::milliseconds(3));
 	}
 	stop = true;
 	for(auto& t: workers) t.join();
 	w.m.sync();
 	CHECK(total > 0);
 	{
-		std::lock_guard<std::mutex> lock(w.m.threadMutex);
+		lock_guard<mutex> lock(w.m.threadMutex);
 		CHECK(w.m.interceptThreads.size() >= 4);
 		CHECK(w.m.observerThreads.size() == 1);
 	}
@@ -450,8 +458,8 @@ TEST(it_runs_on_the_thread_of_the_caller_and_can_be_hammered) {
 TEST(many_hubs_are_remembered_up_to_a_limit) {
 	World w;
 	w.startOk();
-	std::vector<Hub> hubs;
-	for(int i = 0; i < 100; ++i) hubs.push_back(w.m.addHub("adc://h" + std::to_string(i) + ".example.org:411", "h", "Nick" + std::to_string(i)));
+	vector<Hub> hubs;
+	for(int i = 0; i < 100; ++i) hubs.push_back(w.m.addHub("adc://h" + to_string(i) + ".example.org:411", "h", "Nick" + to_string(i)));
 	for(const auto& h: hubs) w.m.emitHubOnline(h);
 	w.m.sync();
 	CHECK_EQ(w.m.decorate(hubs[0].id, 1, "A", "hi Nick0").ops.size(), size_t(2));
@@ -465,11 +473,11 @@ TEST(a_hubs_nick_that_is_unusable_is_not_used) {
 	w.startOk();
 	auto& bad = w.m.addHub("adc://bad.example.org:411", "bad", "");
 	w.m.emitHubOnline(bad);
-	auto& weird = w.m.addHub("adc://weird.example.org:411", "weird", std::string(300, 'n'));
+	auto& weird = w.m.addHub("adc://weird.example.org:411", "weird", string(300, 'n'));
 	w.m.emitHubOnline(weird);
 	w.m.sync();
 	CHECK_EQ(w.m.decorate(bad.id, 1, "A", "hi").ops.size(), size_t(0));
-	CHECK_EQ(w.m.decorate(weird.id, 1, "A", std::string(300, 'n')).ops.size(), size_t(0));
+	CHECK_EQ(w.m.decorate(weird.id, 1, "A", string(300, 'n')).ops.size(), size_t(0));
 	w.m.stop();
 }
 

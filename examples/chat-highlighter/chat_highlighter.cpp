@@ -51,6 +51,12 @@
 #include <string_view>
 #include <vector>
 
+using std::string, std::string_view, std::to_string;
+using std::vector;
+using std::shared_ptr;
+using std::atomic, std::lock_guard, std::mutex;
+using std::sort, std::stable_sort;
+
 namespace {
 
 constexpr size_t kMaxNames = 16;
@@ -70,7 +76,7 @@ constexpr NamedColor kColors[] = {
 	{ "blue", 0x3070E0 }, { "magenta", 0xB030B0 }, { "teal", 0x00909A },
 };
 
-uint32_t colorByName(std::string_view name, uint32_t fallback) {
+uint32_t colorByName(string_view name, uint32_t fallback) {
 	if(name == "none") return kNoColor;
 	for(const auto& color: kColors) if(name == color.name) return color.rgb;
 	return fallback;
@@ -88,7 +94,7 @@ constexpr Emoji kEmoji[] = {
 	{ "100", "\xF0\x9F\x92\xAF" }, { "skull", "\xF0\x9F\x92\x80" },
 };
 
-const char* emojiByName(std::string_view name) {
+const char* emojiByName(string_view name) {
 	for(const auto& emoji: kEmoji) if(name == emoji.name) return emoji.text;
 	return nullptr;
 }
@@ -97,12 +103,12 @@ const char* emojiByName(std::string_view name) {
  * The address a "#123" leads to: a template that has to be https, to look like an address and to hold one "{}" for the number.
  * Returns false (and leaves the pieces empty) for anything else, so a typing mistake turns the feature off and does not make a bad link.
  */
-bool parseIssueTemplate(std::string_view text, std::string& prefix, std::string& suffix) {
+bool parseIssueTemplate(string_view text, string& prefix, string& suffix) {
 	prefix.clear();
 	suffix.clear();
 	text = dcx::trim(text);
 	if(text.empty() || text.size() > kMaxTemplateBytes) return false;
-	constexpr std::string_view scheme = "https://";
+	constexpr string_view scheme = "https://";
 	if(text.size() <= scheme.size() || !dcx::iequals(text.substr(0, scheme.size()), scheme)) return false;
 	if(!((text[scheme.size()] >= '0' && text[scheme.size()] <= '9') || (text[scheme.size()] >= 'a' && text[scheme.size()] <= 'z') ||
 		(text[scheme.size()] >= 'A' && text[scheme.size()] <= 'Z'))) return false;
@@ -111,13 +117,13 @@ bool parseIssueTemplate(std::string_view text, std::string& prefix, std::string&
 		if(u <= 0x20 || u >= 0x7F || c == '"' || c == '\'' || c == '<' || c == '>' || c == '\\' || c == '`') return false;
 	}
 	const auto marker = text.find("{}");
-	if(marker == std::string_view::npos || text.find("{}", marker + 2) != std::string_view::npos) return false;
+	if(marker == string_view::npos || text.find("{}", marker + 2) != string_view::npos) return false;
 	const auto head = text.substr(0, marker), tail = text.substr(marker + 2);
-	if(head.find_first_of("{}") != std::string_view::npos || tail.find_first_of("{}") != std::string_view::npos) return false;
+	if(head.find_first_of("{}") != string_view::npos || tail.find_first_of("{}") != string_view::npos) return false;
 	// No "user@" in front of the host: the address a reader sees must be the one they go to.
 	const auto slash = head.find('/', scheme.size());
-	if(head.substr(0, slash == std::string_view::npos ? head.size() : slash).find('@') != std::string_view::npos) return false;
-	if(slash == std::string_view::npos) return false;     // the number goes after the host, in the path or the query
+	if(head.substr(0, slash == string_view::npos ? head.size() : slash).find('@') != string_view::npos) return false;
+	if(slash == string_view::npos) return false;     // the number goes after the host, in the path or the query
 	prefix.assign(head);
 	suffix.assign(tail);
 	return true;
@@ -125,10 +131,10 @@ bool parseIssueTemplate(std::string_view text, std::string& prefix, std::string&
 
 /** What the settings come to: read once, used by any number of threads. */
 struct Config {
-	std::vector<dcx::Needle> names, keywords;
+	vector<dcx::Needle> names, keywords;
 	uint32_t mentionColor = 0xE07000, keywordColor = 0x00909A;
 	bool ownNick = true, tthLinks = true, emoji = false;
-	std::string issuePrefix, issueSuffix;     // empty prefix: "#123" is left alone
+	string issuePrefix, issueSuffix;     // empty prefix: "#123" is left alone
 };
 
 enum class Kind { Link, Emoji, Mention, Keyword };      // in the order that decides who wins where two marks meet
@@ -136,24 +142,24 @@ enum class Kind { Link, Emoji, Mention, Keyword };      // in the order that dec
 struct Mark {
 	size_t start = 0, end = 0;
 	Kind kind = Kind::Keyword;
-	std::string text;                                      // the address of a link, the emoji of a replacement
+	string text;                                      // the address of a link, the emoji of a replacement
 };
 
-constexpr std::string_view kUrlDelimiters = " \t\r\n<>\"";   // the characters that end a link, as the program itself reads them
+constexpr string_view kUrlDelimiters = " \t\r\n<>\"";   // the characters that end a link, as the program itself reads them
 
 /** Is the word around `position` an address, a magnet link or a web address? The program links those itself, so they are left alone. */
-bool insideAddress(std::string_view text, size_t position) {
-	const size_t before = position == 0 ? std::string_view::npos : text.find_last_of(kUrlDelimiters, position - 1);
-	const size_t start = before == std::string_view::npos ? 0 : before + 1;
+bool insideAddress(string_view text, size_t position) {
+	const size_t before = position == 0 ? string_view::npos : text.find_last_of(kUrlDelimiters, position - 1);
+	const size_t start = before == string_view::npos ? 0 : before + 1;
 	size_t end = text.find_first_of(kUrlDelimiters, position);
-	if(end == std::string_view::npos) end = text.size();
-	const std::string token = dcx::to_lower(text.substr(start, end - start));
-	return token.find("://") != std::string::npos || token.find("magnet:") != std::string::npos ||
-		token.find("mailto:") != std::string::npos || token.find("www.") != std::string::npos;
+	if(end == string_view::npos) end = text.size();
+	const string token = dcx::to_lower(text.substr(start, end - start));
+	return token.find("://") != string::npos || token.find("magnet:") != string::npos ||
+		token.find("mailto:") != string::npos || token.find("www.") != string::npos;
 }
 
 /** A root hash is 192 bits, written in 39 base32 characters: the last of them holds two bits, so it can only be one of four. */
-bool plausibleTth(std::string_view word) {
+bool plausibleTth(string_view word) {
 	if(!dcx::is_base32_id(word)) return false;
 	const char last = word.back();
 	return last == 'A' || last == 'I' || last == 'Q' || last == 'Y';
@@ -162,22 +168,22 @@ bool plausibleTth(std::string_view word) {
 class ChatHighlighter : public dcapi2::Plugin {
 public:
 	dcapi2_status start(dcapi2::Host& host) override {
-		host_ = &host;
+		api = &host;
 		readSettings();
 
 		// Your nick on each hub, for the "mentions you" mark. The interceptor cannot ask the host (it runs inside the program's
 		// own chat code), so observers keep the answers ready.
-		const bool knowsHubs = ownNicks_.start(host);
+		const bool knowsHubs = ownNicks.start(host);
 
-		config_ = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
+		configChanged = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
 			if(event == DCAPI2_EV_CONFIG_CHANGED) readSettings();
 		});
 
 		dcapi2_status status = DCAPI2_OK;
-		decorate_ = host.intercept<dcapi2_decorate_event>(DCAPI2_EV_CHAT_DECORATE,
+		decorator = host.intercept<dcapi2_decorate_event>(DCAPI2_EV_CHAT_DECORATE,
 			[this](const dcapi2_decorate_event& message, dcapi2_intercept_ctx& ctx) { return decorate(message, ctx); }, &status);
-		if(!decorate_) {
-			host.error(std::string("cannot decorate chat: ") + dcapi2::status_name(status));
+		if(!decorator) {
+			host.error(string("cannot decorate chat: ") + dcapi2::status_name(status));
 			return status == DCAPI2_OK ? DCAPI2_E_FAIL : status;
 		}
 		if(!knowsHubs) host.info("hub.read was not granted: your nick on a hub is not highlighted, the names you list still are");
@@ -186,9 +192,9 @@ public:
 	}
 
 	void stop() override {
-		decorate_.reset();
-		ownNicks_.stop();
-		config_.reset();
+		decorator.reset();
+		ownNicks.stop();
+		configChanged.reset();
 	}
 
 private:
@@ -196,28 +202,28 @@ private:
 
 	void readSettings() {
 		auto config = dcx::share<Config>();
-		config->names = dcx::parse_needles(host_->get_string("names").value_or(""), ';', kMaxNames, kMaxPatternBytes);
+		config->names = dcx::parse_needles(api->get_string("names").value_or(""), ';', kMaxNames, kMaxPatternBytes);
 		// Names are looked for as whole words however they were typed: "Bo" must not light up "Bob".
 		for(auto& name: config->names) if(!name.whole_word()) name = dcx::Needle(name.text(), true);
-		config->keywords = dcx::parse_needles(host_->get_string("keywords").value_or(""), ';', kMaxKeywords, kMaxPatternBytes);
-		config->mentionColor = colorByName(host_->get_string("mention_color").value_or("orange"), 0xE07000);
-		config->keywordColor = colorByName(host_->get_string("keyword_color").value_or("teal"), 0x00909A);
-		config->ownNick = host_->get_bool("own_nick").value_or(true);
-		config->tthLinks = host_->get_bool("tth_links").value_or(true);
-		config->emoji = host_->get_bool("emoji").value_or(false);
-		const std::string issue = host_->get_string("issue_url").value_or("");
+		config->keywords = dcx::parse_needles(api->get_string("keywords").value_or(""), ';', kMaxKeywords, kMaxPatternBytes);
+		config->mentionColor = colorByName(api->get_string("mention_color").value_or("orange"), 0xE07000);
+		config->keywordColor = colorByName(api->get_string("keyword_color").value_or("teal"), 0x00909A);
+		config->ownNick = api->get_bool("own_nick").value_or(true);
+		config->tthLinks = api->get_bool("tth_links").value_or(true);
+		config->emoji = api->get_bool("emoji").value_or(false);
+		const string issue = api->get_string("issue_url").value_or("");
 		if(!dcx::trim(issue).empty() && !parseIssueTemplate(issue, config->issuePrefix, config->issueSuffix)) {
-			if(!warnedTemplate_.exchange(true)) host_->warning("the issue address is not used: it must be an https address with {} where the number goes");
+			if(!warnedTemplate.exchange(true)) api->warning("the issue address is not used: it must be an https address with {} where the number goes");
 		} else {
-			warnedTemplate_ = false;
+			warnedTemplate = false;
 		}
-		std::lock_guard<std::mutex> lock(mutex_);
-		config_value_ = std::move(config);
+		lock_guard<mutex> lock(mtx);
+		loadedConfig = std::move(config);
 	}
 
-	std::shared_ptr<const Config> currentConfig() const {
-		std::lock_guard<std::mutex> lock(mutex_);
-		return config_value_;
+	shared_ptr<const Config> currentConfig() const {
+		lock_guard<mutex> lock(mtx);
+		return loadedConfig;
 	}
 
 	// ---- the interceptor ---------------------------------------------------------------------------------------
@@ -226,14 +232,14 @@ private:
 		if(message.flags & DCAPI2_CHATF_SYSTEM) return DCAPI2_PASS;      // the program's own text: not a user's message
 		const auto config = currentConfig();
 		if(!config) return DCAPI2_PASS;
-		const std::string_view whole = dcapi2::view(message.text);
+		const string_view whole = dcapi2::view(message.text);
 		if(whole.empty()) return DCAPI2_PASS;
-		const std::string_view text = dcx::truncate_utf8(whole, kMaxScanBytes);
-		const std::string lower = dcx::to_lower(text);
+		const string_view text = dcx::truncate_utf8(whole, kMaxScanBytes);
+		const string lower = dcx::to_lower(text);
 
 		// What is looked for first is what wins where two marks meet, and a message that is full of one kind of thing does not
 		// leave room for the others: links, then emoji, then names, then keywords.
-		std::vector<Mark> found;
+		vector<Mark> found;
 		found.reserve(32);
 
 		if(config->tthLinks) {
@@ -241,7 +247,7 @@ private:
 				if(found.size() >= kMaxCandidates) break;
 				const auto word = text.substr(range.start, range.end - range.start);
 				if(plausibleTth(word) && !insideAddress(text, range.start)) {
-					found.push_back({ range.start, range.end, Kind::Link, "magnet:?xt=urn:tree:tiger:" + std::string(word) });
+					found.push_back({ range.start, range.end, Kind::Link, "magnet:?xt=urn:tree:tiger:" + string(word) });
 				}
 			}
 		}
@@ -251,14 +257,14 @@ private:
 				if(found.size() >= kMaxCandidates) break;
 				if(insideAddress(text, reference.range.start)) continue;
 				found.push_back({ reference.range.start, reference.range.end, Kind::Link,
-					config->issuePrefix + std::to_string(reference.number) + config->issueSuffix });
+					config->issuePrefix + to_string(reference.number) + config->issueSuffix });
 			}
 		}
 
 		if(config->emoji) findEmoji(lower, text, found);
 
 		// Your names and keywords. Not in what you wrote yourself: you know you said it.
-		const auto own = config->ownNick ? ownNicks_.get(message.hub) : nullptr;
+		const auto own = config->ownNick ? ownNicks.get(message.hub) : nullptr;
 		const bool fromYou = own && dcx::iequals(dcapi2::view(message.nick), own->text);
 		if(!fromYou) {
 			if(own) search(own->needle, lower, Kind::Mention, found);
@@ -272,28 +278,28 @@ private:
 	}
 
 	/** Every place `needle` occurs in `lower`, each once. */
-	static void search(const dcx::Needle& needle, const std::string& lower, Kind kind, std::vector<Mark>& found) {
+	static void search(const dcx::Needle& needle, const string& lower, Kind kind, vector<Mark>& found) {
 		if(needle.empty()) return;
 		for(size_t from = 0; found.size() < kMaxCandidates;) {
 			const size_t at = needle.find(lower, from);
-			if(at == std::string_view::npos) break;
+			if(at == string_view::npos) break;
 			const size_t end = at + needle.size();
 			// The host takes a range only between characters. In text that is UTF-8 a match is always so; text that is not
 			// (a hub may send anything) can have a stray byte of a character behind the match.
-			if(end == lower.size() || (static_cast<unsigned char>(lower[end]) & 0xC0) != 0x80) found.push_back({ at, end, kind, std::string() });
+			if(end == lower.size() || (static_cast<unsigned char>(lower[end]) & 0xC0) != 0x80) found.push_back({ at, end, kind, string() });
 			from = end;
 		}
 	}
 
 	/** ":name:" for a name in the table, outside of addresses. */
-	static void findEmoji(const std::string& lower, std::string_view text, std::vector<Mark>& found) {
+	static void findEmoji(const string& lower, string_view text, vector<Mark>& found) {
 		for(size_t i = 0; i < lower.size() && found.size() < kMaxCandidates;) {
 			if(lower[i] != ':') { ++i; continue; }
 			size_t j = i + 1;
 			while(j < lower.size() && j - i <= 12 &&
 				((lower[j] >= 'a' && lower[j] <= 'z') || (lower[j] >= '0' && lower[j] <= '9') || lower[j] == '_' || lower[j] == '+' || lower[j] == '-')) ++j;
 			if(j < lower.size() && lower[j] == ':' && j > i + 1) {
-				if(const char* emoji = emojiByName(std::string_view(lower).substr(i + 1, j - i - 1))) {
+				if(const char* emoji = emojiByName(string_view(lower).substr(i + 1, j - i - 1))) {
 					if(!insideAddress(text, i)) found.push_back({ i, j + 1, Kind::Emoji, emoji });
 					i = j + 1;
 					continue;
@@ -304,20 +310,20 @@ private:
 	}
 
 	/** The marks that are to be applied: the strongest first, none over another, no more than kMaxMarks, then in order of position. */
-	static std::vector<Mark> choose(std::vector<Mark> found) {
-		std::stable_sort(found.begin(), found.end(), [](const Mark& a, const Mark& b) {
+	static vector<Mark> choose(vector<Mark> found) {
+		stable_sort(found.begin(), found.end(), [](const Mark& a, const Mark& b) {
 			if(a.kind != b.kind) return a.kind < b.kind;
 			if(a.start != b.start) return a.start < b.start;
 			return a.end - a.start > b.end - b.start;
 		});
-		std::vector<Mark> chosen;
+		vector<Mark> chosen;
 		for(auto& mark: found) {
 			if(chosen.size() >= kMaxMarks) break;
 			bool free = true;
 			for(const auto& other: chosen) if(mark.start < other.end && other.start < mark.end) { free = false; break; }
 			if(free) chosen.push_back(std::move(mark));
 		}
-		std::sort(chosen.begin(), chosen.end(), [](const Mark& a, const Mark& b) { return a.start < b.start; });
+		sort(chosen.begin(), chosen.end(), [](const Mark& a, const Mark& b) { return a.start < b.start; });
 		return chosen;
 	}
 
@@ -338,14 +344,14 @@ private:
 		}
 	}
 
-	dcapi2::Host* host_ = nullptr;
+	dcapi2::Host* api = nullptr;
 
-	mutable std::mutex mutex_;                                          // guards the next one: a pointer is copied under it, no more
-	std::shared_ptr<const Config> config_value_;
-	dcx::OwnNicks ownNicks_;
-	std::atomic<bool> warnedTemplate_ { false };
+	mutable mutex mtx;                                          // guards the next one: a pointer is copied under it, no more
+	shared_ptr<const Config> loadedConfig;
+	dcx::OwnNicks ownNicks;
+	atomic<bool> warnedTemplate { false };
 
-	dcapi2::Subscription decorate_, config_;
+	dcapi2::Subscription decorator, configChanged;
 };
 
 } // namespace

@@ -35,60 +35,63 @@
 #include <mutex>
 #include <string>
 
+using std::string, std::to_string;
+using std::atomic, std::lock_guard, std::mutex;
+
 namespace {
 
 class Hello : public dcapi2::Plugin {
 public:
 	dcapi2_status start(dcapi2::Host& host) override {
-		host_ = &host;
+		api = &host;
 		readSettings();
 
 		// /hello [name]. Commands run on the interface thread; answer in the window the line was typed in.
-		command_ = host.command("hello", "Say hello (give a name to greet someone)", [this](const dcapi2_command_ctx& ctx) {
-			std::string name(dcapi2::view(ctx.args));
-			std::string text = greeting() + (name.empty() ? std::string() : " " + name);
-			host_->chat_local(ctx.hub, text, DCAPI2_LOCAL_CLIENT);
+		command = host.command("hello", "Say hello (give a name to greet someone)", [this](const dcapi2_command_ctx& ctx) {
+			string name(dcapi2::view(ctx.args));
+			string text = greeting() + (name.empty() ? string() : " " + name);
+			api->chat_local(ctx.hub, text, DCAPI2_LOCAL_CLIENT);
 		});
-		if(!command_)
+		if(!command)
 			host.warning("another plugin already uses /hello");
 
 		// Count what is said in public chat. Observers run on the plugin's own thread: nothing here blocks the hub.
-		chat_ = host.observe<dcapi2_chat_event>(DCAPI2_EV_CHAT_IN, [this](const dcapi2_chat_event& event) {
-			++messages_;
-			if(logChat_ && log_)
-				host_->log_append(log_, DCAPI2_SEV_INFO, std::string(dcapi2::view(event.nick)) + ": " + std::string(dcapi2::view(event.text)));
+		chat = host.observe<dcapi2_chat_event>(DCAPI2_EV_CHAT_IN, [this](const dcapi2_chat_event& event) {
+			++messages;
+			if(logChat && logView)
+				api->log_append(logView, DCAPI2_SEV_INFO, string(dcapi2::view(event.nick)) + ": " + string(dcapi2::view(event.text)));
 		});
 
 		// The user changed a setting on the plugin's page: read them again. (A callback that is not typed is also told when
 		// events were lost, with DCAPI2_EV_DROPPED: it looks at which event it was called for.)
-		config_ = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
+		configChanged = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
 			if(event == DCAPI2_EV_CONFIG_CHANGED)
 				readSettings();
 		});
 
 		// Items in the menus. The daemon has no interface and no menus: the calls fail and the plugin carries on.
-		menu_ = host.menu_add(DCAPI2_MENU_PLUGINS, "Hello: how much was said?", [this](const dcapi2_menu_ctx&) {
-			host_->notify("Chat count", std::to_string(messages_.load()) + " chat messages seen since the plugin started");
+		menu = host.menu_add(DCAPI2_MENU_PLUGINS, "Hello: how much was said?", [this](const dcapi2_menu_ctx&) {
+			api->notify("Chat count", to_string(messages.load()) + " chat messages seen since the plugin started");
 		});
 		// In a hub window's menu the context names the hub; in a user's menu it names the user and the hub as well.
-		hubMenu_ = host.menu_add(DCAPI2_MENU_HUB, "Hello: greet this hub", [this](const dcapi2_menu_ctx& ctx) {
-			const auto hub = host_->hub(ctx.hub);
-			host_->chat_local(ctx.hub, greeting() + " " + (hub ? hub->name : std::string("hub")), DCAPI2_LOCAL_CLIENT);
+		hubMenu = host.menu_add(DCAPI2_MENU_HUB, "Hello: greet this hub", [this](const dcapi2_menu_ctx& ctx) {
+			const auto hub = api->hub(ctx.hub);
+			api->chat_local(ctx.hub, greeting() + " " + (hub ? hub->name : string("hub")), DCAPI2_LOCAL_CLIENT);
 		});
-		userMenu_ = host.menu_add(DCAPI2_MENU_USER, "Hello: greet this user", [this](const dcapi2_menu_ctx& ctx) {
-			const auto user = host_->user(ctx.user);
+		userMenu = host.menu_add(DCAPI2_MENU_USER, "Hello: greet this user", [this](const dcapi2_menu_ctx& ctx) {
+			const auto user = api->user(ctx.user);
 			if(user)
-				host_->chat_local(ctx.hub, greeting() + " " + user->nick, DCAPI2_LOCAL_CLIENT);
+				api->chat_local(ctx.hub, greeting() + " " + user->nick, DCAPI2_LOCAL_CLIENT);
 		});
 
 		// A tab of its own for the plugin's log. A tab can be opened only once the plugin runs, and the interface may
 		// not be up yet: the host tells every plugin when it is (at once, when the plugin starts later).
-		ready_ = host.observe(DCAPI2_EV_UI_READY, [this](int32_t event, const void*) {
-			if(event != DCAPI2_EV_UI_READY || log_)
+		ready = host.observe(DCAPI2_EV_UI_READY, [this](int32_t event, const void*) {
+			if(event != DCAPI2_EV_UI_READY || logView)
 				return;
-			log_ = host_->log_open("Hello");
-			if(log_)
-				host_->log_append(log_, DCAPI2_SEV_INFO, "Hello is running. Chat messages are listed here when \"Log chat messages\" is on.");
+			logView = api->log_open("Hello");
+			if(logView)
+				api->log_append(logView, DCAPI2_SEV_INFO, "Hello is running. Chat messages are listed here when \"Log chat messages\" is on.");
 		});
 
 		host.info("started");
@@ -98,41 +101,41 @@ public:
 	void stop() override {
 		// The host takes subscriptions, commands, menu items and logs away on its own; releasing them here, in the
 		// order they are wanted gone, only makes the intent plain.
-		chat_.reset();
-		config_.reset();
-		ready_.reset();
-		command_.reset();
-		menu_.reset();
-		hubMenu_.reset();
-		userMenu_.reset();
-		log_.reset();
+		chat.reset();
+		configChanged.reset();
+		ready.reset();
+		command.reset();
+		menu.reset();
+		hubMenu.reset();
+		userMenu.reset();
+		logView.reset();
 	}
 
 private:
 	void readSettings() {
-		auto text = host_->get_string("greeting").value_or("Hello!");
+		auto text = api->get_string("greeting").value_or("Hello!");
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			greeting_ = std::move(text);
+			lock_guard<mutex> lock(mtx);
+			greetingText = std::move(text);
 		}
-		logChat_ = host_->get_bool("log_chat").value_or(false);
+		logChat = api->get_bool("log_chat").value_or(false);
 	}
 
-	std::string greeting() {
-		std::lock_guard<std::mutex> lock(mutex_);
-		return greeting_;
+	string greeting() {
+		lock_guard<mutex> lock(mtx);
+		return greetingText;
 	}
 
-	dcapi2::Host* host_ = nullptr;
-	std::mutex mutex_;                     // the greeting is read on the interface thread and written on the dispatcher thread
-	std::string greeting_;
-	std::atomic<bool> logChat_ { false };
-	std::atomic<uint64_t> messages_ { 0 };
+	dcapi2::Host* api = nullptr;   // the host, for the callbacks, which run after start() has returned
+	mutex mtx;                     // the greeting is read on the interface thread and written on the dispatcher thread
+	string greetingText;
+	atomic<bool> logChat { false };
+	atomic<uint64_t> messages { 0 };
 
-	dcapi2::Command command_;
-	dcapi2::Subscription chat_, config_, ready_;
-	dcapi2::MenuItem menu_, hubMenu_, userMenu_;
-	dcapi2::LogView log_;
+	dcapi2::Command command;
+	dcapi2::Subscription chat, configChanged, ready;
+	dcapi2::MenuItem menu, hubMenu, userMenu;
+	dcapi2::LogView logView;
 };
 
 }

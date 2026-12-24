@@ -45,74 +45,81 @@
 #include <string>
 #include <vector>
 
+using std::string, std::string_view, std::to_string;
+using std::less, std::map, std::pair, std::vector;
+using std::make_unique, std::unique_ptr;
+using std::lock_guard, std::mutex;
+using std::max, std::min;
+namespace chrono = std::chrono;
+
 namespace {
 
-constexpr size_t kMaxBuddies = 500;       // 500 entries of at most 90 bytes stay under the 64 KiB a stored value may have
+constexpr size_t kMaxBuddies = 500;                           // 500 entries of at most 90 bytes stay under the 64 KiB a stored value may have
 constexpr size_t kMaxNick = 48;
 constexpr size_t kMaxHub = 80;
-constexpr size_t kMaxPending = 50;        // arrivals held for the next alert; more are only counted
+constexpr size_t kMaxPending = 50;                            // arrivals held for the next alert; more are only counted
 constexpr size_t kNamesInAlert = 4;
 constexpr size_t kLogLinesPerAlert = 20;  // lines of one alert that go to the system log (the rest are counted); the tab has them all
 constexpr size_t kAlertCost = 2;                              // a notification and a sound
-constexpr auto kAlertSpacing = std::chrono::seconds(6);   // a notification and a sound together use 2 of the 5 the host allows in 10 s
+constexpr auto kAlertSpacing = chrono::seconds(6);            // a notification and a sound together use 2 of the 5 the host allows in 10 s
 constexpr char kBuddiesKey[] = "buddies";
 constexpr char kSoundFile[] = "buddy.wav";
 
 struct Settings {
 	bool notify = true;
 	bool sound = true;
-	std::chrono::seconds cooldown { 120 };
+	chrono::seconds cooldown { 120 };
 };
 
 struct Arrival {
-	std::string nick, hub;
+	string nick, hub;
 };
 
 class BuddyAlert : public dcapi2::Plugin {
 public:
 	dcapi2_status start(dcapi2::Host& host) override {
-		host_ = &host;
-		tab_ = std::make_unique<dcx::LogTab>(host, "Buddies");
+		api = &host;
+		logTab = make_unique<dcx::LogTab>(host, "Buddies");
 		readSettings();
 		loadBuddies();
 
 		// Users arriving. An observer runs on the plugin's own thread, so the work below never slows the hub down; it may fall
 		// behind on a very large hub, in which case the host tells it (DCAPI2_EV_DROPPED) and the plugin says so.
 		dcapi2_status status = DCAPI2_OK;
-		online_ = host.observe(DCAPI2_EV_USER_ONLINE, [this](int32_t event, const void* payload) {
+		userOnline = host.observe(DCAPI2_EV_USER_ONLINE, [this](int32_t event, const void* payload) {
 			if(event == DCAPI2_EV_USER_ONLINE) onUserOnline(*static_cast<const dcapi2_user_info*>(payload));
 			else if(event == DCAPI2_EV_DROPPED) onDropped(*static_cast<const dcapi2_dropped_event*>(payload));
 		}, nullptr, &status);
-		if(!online_) host.warning(std::string("cannot watch users, so no alerts will come: ") + dcapi2::status_name(status));
+		if(!userOnline) host.warning(string("cannot watch users, so no alerts will come: ") + dcapi2::status_name(status));
 
-		timer_ = host.observe(DCAPI2_EV_TIMER_SECOND, [this](int32_t event, const void*) {
+		timer = host.observe(DCAPI2_EV_TIMER_SECOND, [this](int32_t event, const void*) {
 			if(event == DCAPI2_EV_TIMER_SECOND) flush();
 		});
 
-		config_ = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
+		configChanged = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
 			if(event == DCAPI2_EV_CONFIG_CHANGED) readSettings();
 		});
 
 		// Menus. Without an interface (the daemon) these fail with DCAPI2_E_UNSUPPORTED and the plugin carries on.
-		userAdd_ = host.menu_add(DCAPI2_MENU_USER, "Buddy Alert: add to buddy list", [this](const dcapi2_menu_ctx& ctx) { addBuddy(ctx.user); });
-		userRemove_ = host.menu_add(DCAPI2_MENU_USER, "Buddy Alert: remove from buddy list", [this](const dcapi2_menu_ctx& ctx) { removeBuddy(ctx.user); });
-		who_ = host.menu_add(DCAPI2_MENU_PLUGINS, "Buddy Alert: who is online?", [this](const dcapi2_menu_ctx&) { whoIsOnline(); });
-		list_ = host.menu_add(DCAPI2_MENU_PLUGINS, "Buddy Alert: show the buddy list", [this](const dcapi2_menu_ctx&) { showList(); });
+		userAddItem = host.menu_add(DCAPI2_MENU_USER, "Buddy Alert: add to buddy list", [this](const dcapi2_menu_ctx& ctx) { addBuddy(ctx.user); });
+		userRemoveItem = host.menu_add(DCAPI2_MENU_USER, "Buddy Alert: remove from buddy list", [this](const dcapi2_menu_ctx& ctx) { removeBuddy(ctx.user); });
+		whoItem = host.menu_add(DCAPI2_MENU_PLUGINS, "Buddy Alert: who is online?", [this](const dcapi2_menu_ctx&) { whoIsOnline(); });
+		listItem = host.menu_add(DCAPI2_MENU_PLUGINS, "Buddy Alert: show the buddy list", [this](const dcapi2_menu_ctx&) { showList(); });
 
-		lastToast_ = std::chrono::steady_clock::now() - kAlertSpacing;      // the first alert need not wait
-		host.info("started with " + std::to_string(buddyCount()) + " buddies");
+		lastToast = chrono::steady_clock::now() - kAlertSpacing;      // the first alert need not wait
+		host.info("started with " + to_string(buddyCount()) + " buddies");
 		return DCAPI2_OK;
 	}
 
 	void stop() override {
-		online_.reset();
-		timer_.reset();
-		config_.reset();
-		userAdd_.reset();
-		userRemove_.reset();
-		who_.reset();
-		list_.reset();
-		tab_->close();
+		userOnline.reset();
+		timer.reset();
+		configChanged.reset();
+		userAddItem.reset();
+		userRemoveItem.reset();
+		whoItem.reset();
+		listItem.reset();
+		logTab->close();
 	}
 
 private:
@@ -120,31 +127,31 @@ private:
 
 	void readSettings() {
 		Settings settings;
-		settings.notify = host_->get_bool("notify").value_or(true);
-		settings.sound = host_->get_bool("sound").value_or(true);
-		const int64_t seconds = host_->get_int("cooldown").value_or(120);
-		settings.cooldown = std::chrono::seconds(std::min<int64_t>(3600, std::max<int64_t>(10, seconds)));
-		settings_.set(settings);
+		settings.notify = api->get_bool("notify").value_or(true);
+		settings.sound = api->get_bool("sound").value_or(true);
+		const int64_t seconds = api->get_int("cooldown").value_or(120);
+		settings.cooldown = chrono::seconds(min<int64_t>(3600, max<int64_t>(10, seconds)));
+		live.set(settings);
 	}
 
 	/** The list is stored as one line per buddy, "CID<TAB>nick". Anything that does not look right is skipped, not trusted. */
 	void loadBuddies() {
-		const auto text = host_->get_string(kBuddiesKey);
+		const auto text = api->get_string(kBuddiesKey);
 		if(!text) return;
-		std::lock_guard<std::mutex> lock(mutex_);
+		lock_guard<mutex> lock(mtx);
 		for(const auto line: dcx::split(*text, '\n')) {
 			const auto tab = line.find('\t');
-			if(tab == std::string_view::npos || buddies_.size() >= kMaxBuddies) continue;
+			if(tab == string_view::npos || buddies.size() >= kMaxBuddies) continue;
 			const auto cid = line.substr(0, tab);
 			if(!dcx::is_base32_id(cid)) continue;
-			buddies_[std::string(cid)] = dcx::clean(line.substr(tab + 1), kMaxNick);
+			buddies[string(cid)] = dcx::clean(line.substr(tab + 1), kMaxNick);
 		}
 	}
 
-	/** The stored form of the list. Call with mutex_ held; the call to the host is made after the lock is released. */
-	std::string serializeLocked() const {
-		std::string text;
-		for(const auto& buddy: buddies_) {
+	/** The stored form of the list. Call with mtx held; the call to the host is made after the lock is released. */
+	string serializeLocked() const {
+		string text;
+		for(const auto& buddy: buddies) {
 			text += buddy.first;
 			text += '\t';
 			text += buddy.second;
@@ -153,14 +160,14 @@ private:
 		return text;
 	}
 
-	void save(const std::string& text) {
-		const auto status = host_->set_string(kBuddiesKey, text);
-		if(status != DCAPI2_OK) host_->warning(std::string("the buddy list could not be saved: ") + dcapi2::status_name(status));
+	void save(const string& text) {
+		const auto status = api->set_string(kBuddiesKey, text);
+		if(status != DCAPI2_OK) api->warning(string("the buddy list could not be saved: ") + dcapi2::status_name(status));
 	}
 
 	size_t buddyCount() {
-		std::lock_guard<std::mutex> lock(mutex_);
-		return buddies_.size();
+		lock_guard<mutex> lock(mtx);
+		return buddies.size();
 	}
 
 	/**
@@ -168,11 +175,11 @@ private:
 	 * when there is room for one. The answer to a menu click is not worth an alert's place, so it takes the host's allowance of
 	 * five in ten seconds only when two alerts, which is all that the spacing lets through in that time, would still fit.
 	 */
-	void tell(std::string_view title, std::string_view text) {
-		const std::string line = dcx::clean(title, 100) + ": " + dcx::clean(text, 380);
-		host_->info(line);
-		tab_->line(DCAPI2_SEV_INFO, line);
-		if(settings_.get()->notify && budget_.take(1, 2 * kAlertCost)) dcx::notify(*host_, title, text);
+	void tell(string_view title, string_view text) {
+		const string line = dcx::clean(title, 100) + ": " + dcx::clean(text, 380);
+		api->info(line);
+		logTab->line(DCAPI2_SEV_INFO, line);
+		if(live.get()->notify && budget.take(1, 2 * kAlertCost)) dcx::notify(*api, title, text);
 	}
 
 	// ---- menu items (the interface thread) ---------------------------------------------------------------
@@ -181,38 +188,38 @@ private:
 	// another. The lock is for the dispatcher thread, which reads the list; nothing here calls the host while it is held.
 
 	void addBuddy(dcapi2_id id) {
-		const auto user = host_->user(id);
+		const auto user = api->user(id);
 		if(!user) return tell("Buddy Alert", "That user is not online any more.");
 		if(user->flags & DCAPI2_USERF_SELF) return tell("Buddy Alert", "That is you.");
 		if(!dcx::is_base32_id(user->cid)) return tell("Buddy Alert", "That user has no usable ID.");
-		const std::string nick = dcx::clean(user->nick, kMaxNick);
-		std::string stored;
+		const string nick = dcx::clean(user->nick, kMaxNick);
+		string stored;
 		bool added = false, full = false;
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			added = buddies_.find(user->cid) == buddies_.end();
-			full = added && buddies_.size() >= kMaxBuddies;
+			lock_guard<mutex> lock(mtx);
+			added = buddies.find(user->cid) == buddies.end();
+			full = added && buddies.size() >= kMaxBuddies;
 			if(!full) {
-				buddies_[user->cid] = nick;
+				buddies[user->cid] = nick;
 				stored = serializeLocked();
 			}
 		}
-		if(full) return tell("Buddy Alert", "The buddy list is full (" + std::to_string(kMaxBuddies) + ").");
+		if(full) return tell("Buddy Alert", "The buddy list is full (" + to_string(kMaxBuddies) + ").");
 		save(stored);
 		tell("Buddy Alert", nick + (added ? " is on your buddy list now." : " was already on your buddy list."));
 	}
 
 	void removeBuddy(dcapi2_id id) {
-		const auto user = host_->user(id);
+		const auto user = api->user(id);
 		if(!user) return tell("Buddy Alert", "That user is not online any more.");
-		std::string nick, stored;
+		string nick, stored;
 		bool removed = false;
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			const auto known = buddies_.find(user->cid);
-			if(known != buddies_.end()) {
+			lock_guard<mutex> lock(mtx);
+			const auto known = buddies.find(user->cid);
+			if(known != buddies.end()) {
 				nick = known->second;
-				buddies_.erase(known);
+				buddies.erase(known);
 				stored = serializeLocked();
 				removed = true;
 			}
@@ -223,131 +230,131 @@ private:
 	}
 
 	void showList() {
-		std::vector<std::pair<std::string, std::string>> buddies;
+		vector<pair<string, string>> rows;
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			buddies.assign(buddies_.begin(), buddies_.end());
+			lock_guard<mutex> lock(mtx);
+			rows.assign(buddies.begin(), buddies.end());
 		}
-		tab_->line(DCAPI2_SEV_INFO, "---- " + std::to_string(buddies.size()) + " buddies");
-		for(const auto& buddy: buddies) tab_->line(DCAPI2_SEV_INFO, buddy.second + "  (" + buddy.first + ")");
-		tell("Buddy Alert", std::to_string(buddies.size()) + " buddies on the list" + (tab_->is_open() ? " (see the Buddies tab)." : "."));
+		logTab->line(DCAPI2_SEV_INFO, "---- " + to_string(rows.size()) + " buddies");
+		for(const auto& buddy: rows) logTab->line(DCAPI2_SEV_INFO, buddy.second + "  (" + buddy.first + ")");
+		tell("Buddy Alert", to_string(rows.size()) + " buddies on the list" + (logTab->is_open() ? " (see the Buddies tab)." : "."));
 	}
 
 	void whoIsOnline() {
-		std::vector<std::pair<std::string, std::string>> buddies;
+		vector<pair<string, string>> rows;
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			buddies.assign(buddies_.begin(), buddies_.end());
+			lock_guard<mutex> lock(mtx);
+			rows.assign(buddies.begin(), buddies.end());
 		}
 		size_t online = 0;
-		tab_->line(DCAPI2_SEV_INFO, "---- who is online");
-		for(const auto& buddy: buddies) {
+		logTab->line(DCAPI2_SEV_INFO, "---- who is online");
+		for(const auto& buddy: rows) {
 			// The raw call, because "not found" (offline) and "denied" (hub.read was refused) must not look the same.
 			dcapi2_id id = 0;
-			const auto status = host_->table()->user_find(host_->session(), dcapi2::str(buddy.first), dcapi2::str({}), &id);
+			const auto status = api->table()->user_find(api->session(), dcapi2::str(buddy.first), dcapi2::str({}), &id);
 			if(status == DCAPI2_E_DENIED) return tell("Buddy Alert", "Looking users up needs the hub.read permission, which was not granted.");
 			if(status != DCAPI2_OK) continue;
 			++online;
-			const auto info = host_->user(id);
-			tab_->line(DCAPI2_SEV_INFO, buddy.second + " is online" + (info ? " on " + info->hub_url : std::string()));
+			const auto info = api->user(id);
+			logTab->line(DCAPI2_SEV_INFO, buddy.second + " is online" + (info ? " on " + info->hub_url : string()));
 		}
-		tell("Buddy Alert", std::to_string(online) + " of " + std::to_string(buddies.size()) + " buddies are online.");
+		tell("Buddy Alert", to_string(online) + " of " + to_string(rows.size()) + " buddies are online.");
 	}
 
-	// ---- events (the dispatcher thread: pending_, lastAlert_ and the counters below belong to it alone) -----
+	// ---- events (the dispatcher thread: pending, lastAlert and the counters below belong to it alone) -----
 
 	void onUserOnline(const dcapi2_user_info& user) {
 		if(user.flags & DCAPI2_USERF_SELF) return;
-		const std::string_view cid = dcapi2::view(user.cid);
-		std::string stored;
+		const string_view cid = dcapi2::view(user.cid);
+		string stored;
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			const auto found = buddies_.find(cid);
-			if(found == buddies_.end()) return;           // nearly always: one lookup, no allocation
+			lock_guard<mutex> lock(mtx);
+			const auto found = buddies.find(cid);
+			if(found == buddies.end()) return;           // nearly always: one lookup, no allocation
 			stored = found->second;
 		}
 		// A buddy who is in three hubs arrives three times; one who keeps reconnecting should not keep ringing.
-		const auto now = std::chrono::steady_clock::now();
-		const auto seen = lastAlert_.find(cid);
-		if(seen != lastAlert_.end()) {
-			if(now - seen->second < settings_.get()->cooldown) return;
+		const auto now = chrono::steady_clock::now();
+		const auto seen = lastAlert.find(cid);
+		if(seen != lastAlert.end()) {
+			if(now - seen->second < live.get()->cooldown) return;
 			seen->second = now;
 		} else {
-			if(lastAlert_.size() >= 2 * kMaxBuddies) lastAlert_.clear();
-			lastAlert_.emplace(std::string(cid), now);
+			if(lastAlert.size() >= 2 * kMaxBuddies) lastAlert.clear();
+			lastAlert.emplace(string(cid), now);
 		}
-		if(pending_.size() >= kMaxPending) {
-			++overflow_;
+		if(pending.size() >= kMaxPending) {
+			++overflow;
 			return;
 		}
-		std::string nick = dcx::clean(dcapi2::view(user.nick), kMaxNick);
-		pending_.push_back({ nick.empty() ? stored : nick, dcx::clean(dcapi2::view(user.hub_url), kMaxHub) });
+		string nick = dcx::clean(dcapi2::view(user.nick), kMaxNick);
+		pending.push_back({ nick.empty() ? stored : nick, dcx::clean(dcapi2::view(user.hub_url), kMaxHub) });
 	}
 
 	void onDropped(const dcapi2_dropped_event& lost) {
-		const std::string text = std::to_string(lost.dropped) + " user events were lost because the plugin fell behind: a buddy may have been missed.";
-		host_->warning(text);
-		tab_->line(DCAPI2_SEV_WARNING, text);
+		const string text = to_string(lost.dropped) + " user events were lost because the plugin fell behind: a buddy may have been missed.";
+		api->warning(text);
+		logTab->line(DCAPI2_SEV_WARNING, text);
 	}
 
 	/** Once a second: turn what has arrived into one alert. */
 	void flush() {
-		if(pending_.empty()) return;
-		const auto settings = settings_.get();
-		const auto now = std::chrono::steady_clock::now();
+		if(pending.empty()) return;
+		const auto settings = live.get();
+		const auto now = chrono::steady_clock::now();
 		// The notification and the sound share the host's budget of five in ten seconds. Held arrivals wait for the next second.
-		if(settings->notify && (now - lastToast_ < kAlertSpacing || !budget_.room(kAlertCost))) return;
-		lastToast_ = now;
+		if(settings->notify && (now - lastToast < kAlertSpacing || !budget.room(kAlertCost))) return;
+		lastToast = now;
 
-		std::vector<Arrival> batch;
-		batch.swap(pending_);
-		const size_t extra = overflow_;
-		overflow_ = 0;
+		vector<Arrival> batch;
+		batch.swap(pending);
+		const size_t extra = overflow;
+		overflow = 0;
 
-		std::string names;
+		string names;
 		for(size_t i = 0; i < batch.size() && i < kNamesInAlert; ++i) names += (i ? ", " : "") + batch[i].nick;
-		const size_t more = batch.size() + extra - std::min(batch.size(), kNamesInAlert);
-		if(more) names += " and " + std::to_string(more) + " more";
+		const size_t more = batch.size() + extra - min(batch.size(), kNamesInAlert);
+		if(more) names += " and " + to_string(more) + " more";
 
 		size_t logged = 0;
 		for(const auto& arrival: batch) {
-			const std::string line = arrival.nick + " is online" + (arrival.hub.empty() ? std::string() : " on " + arrival.hub);
-			if(logged < kLogLinesPerAlert) { host_->info(line); ++logged; }      // (the host takes 50 lines a second into the system log)
-			tab_->line(DCAPI2_SEV_INFO, line);
+			const string line = arrival.nick + " is online" + (arrival.hub.empty() ? string() : " on " + arrival.hub);
+			if(logged < kLogLinesPerAlert) { api->info(line); ++logged; }      // (the host takes 50 lines a second into the system log)
+			logTab->line(DCAPI2_SEV_INFO, line);
 		}
-		if(extra) tab_->line(DCAPI2_SEV_INFO, std::to_string(extra) + " more buddies came online.");
-		if(batch.size() + extra > logged) host_->info(std::to_string(batch.size() + extra - logged) + " more buddies came online" + (tab_->is_open() ? " (see the Buddies tab)." : "."));
+		if(extra) logTab->line(DCAPI2_SEV_INFO, to_string(extra) + " more buddies came online.");
+		if(batch.size() + extra > logged) api->info(to_string(batch.size() + extra - logged) + " more buddies came online" + (logTab->is_open() ? " (see the Buddies tab)." : "."));
 		if(!settings->notify) return;
 
 		const bool single = batch.size() == 1 && extra == 0;
-		budget_.spend(1);
-		dcx::notify(*host_, single ? "Buddy online" : "Buddies online", single && !batch[0].hub.empty() ? batch[0].nick + " on " + batch[0].hub : names);
+		budget.spend(1);
+		dcx::notify(*api, single ? "Buddy online" : "Buddies online", single && !batch[0].hub.empty() ? batch[0].nick + " on " + batch[0].hub : names);
 		if(settings->sound) {
-			budget_.spend(1);
-			const auto status = host_->play_sound(kSoundFile);
-			if(status == DCAPI2_E_NOTFOUND && !warnedSound_) {
-				warnedSound_ = true;
-				host_->warning(std::string(kSoundFile) + " is missing from the plugin's folder: no sound");
+			budget.spend(1);
+			const auto status = api->play_sound(kSoundFile);
+			if(status == DCAPI2_E_NOTFOUND && !warnedSound) {
+				warnedSound = true;
+				api->warning(string(kSoundFile) + " is missing from the plugin's folder: no sound");
 			}
 		}
 	}
 
-	dcapi2::Host* host_ = nullptr;
-	std::unique_ptr<dcx::LogTab> tab_;
-	dcx::Snapshot<Settings> settings_;
+	dcapi2::Host* api = nullptr;
+	unique_ptr<dcx::LogTab> logTab;
+	dcx::Snapshot<Settings> live;
 
-	std::mutex mutex_;                                                  // the list: the interface thread changes it, the dispatcher reads it
-	std::map<std::string, std::string, std::less<>> buddies_;           // CID -> the nick it had when it was added
+	mutex mtx;                                                  // the list: the interface thread changes it, the dispatcher reads it
+	map<string, string, less<>> buddies;                        // CID -> the nick it had when it was added
 
-	std::map<std::string, std::chrono::steady_clock::time_point, std::less<>> lastAlert_;
-	std::vector<Arrival> pending_;
-	size_t overflow_ = 0;
-	std::chrono::steady_clock::time_point lastToast_;
-	dcx::NotifyBudget budget_;
-	bool warnedSound_ = false;
+	map<string, chrono::steady_clock::time_point, less<>> lastAlert;
+	vector<Arrival> pending;
+	size_t overflow = 0;
+	chrono::steady_clock::time_point lastToast;
+	dcx::NotifyBudget budget;
+	bool warnedSound = false;
 
-	dcapi2::Subscription online_, timer_, config_;
-	dcapi2::MenuItem userAdd_, userRemove_, who_, list_;
+	dcapi2::Subscription userOnline, timer, configChanged;
+	dcapi2::MenuItem userAddItem, userRemoveItem, whoItem, listItem;
 };
 
 } // namespace

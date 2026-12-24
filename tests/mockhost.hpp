@@ -39,20 +39,26 @@
 
 namespace mock {
 
+using std::string;
+using std::map, std::set, std::vector;
+using std::unique_ptr;
+using std::mutex, std::thread;
+using std::function;
+
 struct Hub {
 	dcapi2_id id = 0;
-	std::string url, ip = "10.0.0.1", name, nick;
+	string url, ip = "10.0.0.1", name, nick;
 	uint32_t flags = DCAPI2_HUBF_CONNECTED, port = 411, users = 0;
 	int32_t protocol = DCAPI2_PROTO_ADC;
 };
 struct User {
 	dcapi2_id id = 0, hub = 0;
-	std::string nick, cid, hub_url, ip;
+	string nick, cid, hub_url, ip;
 	uint32_t flags = 0, sid = 0;
 	int32_t protocol = DCAPI2_PROTO_ADC;
 };
 struct QueueItem {
-	std::string target, location, tth, source;
+	string target, location, tth, source;
 	uint64_t size = 0, downloaded = 0;
 	int32_t priority = 3;
 	uint32_t sources = 1, flags = 0;
@@ -61,33 +67,33 @@ struct NetMsg {
 	int32_t event = DCAPI2_EV_NET_HUB_IN, channel = DCAPI2_NET_HUB, protocol = DCAPI2_PROTO_ADC;
 	uint32_t flags = 0, port = 411;
 	dcapi2_id hub = 0, peer = 0;
-	std::string ip = "10.0.0.1", encoding = "utf-8", payload;
+	string ip = "10.0.0.1", encoding = "utf-8", payload;
 };
 struct Stats { dcapi2_core_stats s {}; };
 
-struct Sent { std::string kind; dcapi2_id target = 0; std::string text; uint32_t flags = 0; int32_t localKind = 0; };
-struct Notice { std::string title, text; };
-struct DecorateOp { enum Type { Style, Link, Replace } type; uint32_t start, end; int32_t style; uint32_t arg; std::string text; };
+struct Sent { string kind; dcapi2_id target = 0; string text; uint32_t flags = 0; int32_t localKind = 0; };
+struct Notice { string title, text; };
+struct DecorateOp { enum Type { Style, Link, Replace } type; uint32_t start, end; int32_t style; uint32_t arg; string text; };
 struct Verdict {
 	int32_t answer = DCAPI2_PASS;
 	bool hasText = false, hasBytes = false;
-	std::string text, bytes;
-	std::vector<DecorateOp> ops;
+	string text, bytes;
+	vector<DecorateOp> ops;
 };
-struct HttpCall { dcapi2_id id = 0; std::string url, savePath; uint64_t maxBytes = 0; dcapi2_http_done_fn done = nullptr; void* user = nullptr; };
-struct CallStatus { std::string fn; dcapi2_status status; };
+struct HttpCall { dcapi2_id id = 0; string url, savePath; uint64_t maxBytes = 0; dcapi2_http_done_fn done = nullptr; void* user = nullptr; };
+struct CallStatus { string fn; dcapi2_status status; };
 
 struct Options {
-	std::string library, manifest;
-	bool grantAll = true;                    // grant every capability the manifest lists
-	std::set<std::string> deny;              // capability names the user refuses
-	bool ui = true;                          // false: the daemon
-	std::string dataDir, installDir;
+	string library, manifest;
+	bool grantAll = true;              // grant every capability the manifest lists
+	set<string> deny;                  // capability names the user refuses
+	bool ui = true;                    // false: the daemon
+	string dataDir, installDir;
 };
 
 uint64_t usedCapabilities();                 // the capabilities some call of some plugin was checked against (granted or not)
 uint64_t listedCapabilities();               // the capabilities of the manifests loaded
-std::string capabilityNames(uint64_t mask);
+string capabilityNames(uint64_t mask);
 
 class Mock {
 public:
@@ -95,28 +101,28 @@ public:
 	~Mock();
 
 	// ---- lifecycle
-	bool load(std::string& error);                 // loads the library, runs describe and checks it against the manifest
+	bool load(string& error);                      // loads the library, runs describe and checks it against the manifest
 	dcapi2_status start();
 	void stop();
 	enum State { Stopped, Starting, Running, Stopping };
-	bool running() const { return state_ == Running; }
-	State state_ = Stopped;
-	uint64_t granted_ = 0, manifestCaps_ = 0;
+	bool running() const { return state == Running; }
+	State state = Stopped;
+	uint64_t grantedCaps = 0, declaredCaps = 0;
 	void sync();                                   // wait until the dispatcher has nothing to do
-	uint64_t granted() const { return granted_; }
-	uint64_t manifestCaps() const { return manifestCaps_; }
-	const dcapi2_plugin_desc& description() const { return desc_; }
-	std::string manifestUuid, manifestVersion;
-	std::string describedUuid, describedName, describedVersion;
+	uint64_t granted() const { return grantedCaps; }
+	uint64_t manifestCaps() const { return declaredCaps; }
+	const dcapi2_plugin_desc& description() const { return desc; }
+	string manifestUuid, manifestVersion;
+	string describedUuid, describedName, describedVersion;
 
 	// ---- the world
-	Hub& addHub(const std::string& url, const std::string& name, const std::string& nick);
-	User& addUser(dcapi2_id hub, const std::string& nick, const std::string& cid, uint32_t flags = 0);
+	Hub& addHub(const string& url, const string& name, const string& nick);
+	User& addUser(dcapi2_id hub, const string& nick, const string& cid, uint32_t flags = 0);
 	void removeUser(dcapi2_id user);
 	QueueItem& addQueueItem(const QueueItem& item);
-	void removeQueueItem(const std::string& target);
+	void removeQueueItem(const string& target);
 	Stats stats;
-	std::string downloadDir = "C:/Downloads/";
+	string downloadDir = "C:/Downloads/";
 	const Hub* hub(dcapi2_id id) const;
 	const User* user(dcapi2_id id) const;
 
@@ -129,50 +135,50 @@ public:
 	void emitTimerSecond(uint64_t utc, uint64_t tick = 0);
 	void emitTimerMinute(uint64_t utc, uint64_t tick = 0);
 	void emitUiReady(uint32_t flags = 0);
-	void emitConfigChanged(const std::string& key);
+	void emitConfigChanged(const string& key);
 	void emitDropped(int32_t forEvent, uint64_t dropped);    // tell the observers of an event that events were lost
-	Verdict chat(int32_t event, dcapi2_id hub, dcapi2_id user, const std::string& nick, const std::string& text, uint32_t flags = 0);
-	Verdict decorate(dcapi2_id hub, dcapi2_id user, const std::string& nick, const std::string& text, uint32_t flags = 0);
+	Verdict chat(int32_t event, dcapi2_id hub, dcapi2_id user, const string& nick, const string& text, uint32_t flags = 0);
+	Verdict decorate(dcapi2_id hub, dcapi2_id user, const string& nick, const string& text, uint32_t flags = 0);
 	Verdict net(const NetMsg& message);
 	// The text that decorating produces: styles as markers like <b>..</b>, links <a href=..>, replacements applied.
-	static std::string render(const std::string& text, const std::vector<DecorateOp>& ops);
+	static string render(const string& text, const vector<DecorateOp>& ops);
 
 	// ---- things the user does
-	bool runCommand(const std::string& line, dcapi2_id hub = 0, dcapi2_id user = 0);
-	bool clickMenu(int32_t menu, const std::string& label, dcapi2_id hub = 0, dcapi2_id user = 0);
-	dcapi2_status userSetting(const std::string& key, const std::string& text);     // changes a declared setting, then CONFIG_CHANGED
-	void runOnUi(std::function<void()> fn);                // run fn on the UI thread and wait for it
-	std::vector<std::string> menuLabels(int32_t menu) const;
-	std::vector<std::string> commandNames() const;
+	bool runCommand(const string& line, dcapi2_id hub = 0, dcapi2_id user = 0);
+	bool clickMenu(int32_t menu, const string& label, dcapi2_id hub = 0, dcapi2_id user = 0);
+	dcapi2_status userSetting(const string& key, const string& text);     // changes a declared setting, then CONFIG_CHANGED
+	void runOnUi(function<void()> fn);                                    // run fn on the UI thread and wait for it
+	vector<string> menuLabels(int32_t menu) const;
+	vector<string> commandNames() const;
 
 	// ---- what the plugin did
-	std::vector<Sent> sent;                         // chat_send, pm_send, chat_local, hub_send_raw
-	std::vector<Notice> notices;
-	std::vector<std::string> sounds;
-	std::vector<std::string> systemLog;             // host->log
-	std::map<dcapi2_id, std::string> logTitles;
-	std::map<dcapi2_id, std::vector<std::string>> logLines;
-	std::vector<std::string> logLinesOf(const std::string& title) const;
-	std::vector<HttpCall> httpCalls;                // requests, in order (completed ones stay listed)
-	std::vector<std::string> queueOps;              // "priority <target> <n>", "remove <target>", "pause <target> <0|1>", ...
-	std::vector<CallStatus> statusLog;              // every call that did not return OK
-	std::vector<CallStatus> stoppingLog;            // calls answered E_STATE because the plugin was stopping (handles given back)
+	vector<Sent> sent;                         // chat_send, pm_send, chat_local, hub_send_raw
+	vector<Notice> notices;
+	vector<string> sounds;
+	vector<string> systemLog;                  // host->log
+	map<dcapi2_id, string> logTitles;
+	map<dcapi2_id, vector<string>> logLines;
+	vector<string> logLinesOf(const string& title) const;
+	vector<HttpCall> httpCalls;                // requests, in order (completed ones stay listed)
+	vector<string> queueOps;                   // "priority <target> <n>", "remove <target>", "pause <target> <0|1>", ...
+	vector<CallStatus> statusLog;              // every call that did not return OK
+	vector<CallStatus> stoppingLog;            // calls answered E_STATE because the plugin was stopping (handles given back)
 	size_t countStatus(dcapi2_status status) const;
-	std::string lastNotification() const { return notices.empty() ? std::string() : notices.back().text; }
+	string lastNotification() const { return notices.empty() ? string() : notices.back().text; }
 	void clearOutput();
 
 	// HTTP: finish a request the plugin made.
-	void completeHttp(dcapi2_id id, int32_t status, dcapi2_status error, const std::string& message, const std::string& body);
+	void completeHttp(dcapi2_id id, int32_t status, dcapi2_status error, const string& message, const string& body);
 	bool httpPending(dcapi2_id id) const;
 
 	// counters of callbacks, by thread
-	std::set<std::thread::id> observerThreads, uiThreads, interceptThreads;
-	std::mutex threadMutex;
+	set<thread::id> observerThreads, uiThreads, interceptThreads;
+	mutex threadMutex;
 
 	// Config (plugin side)
-	bool hasConfig(const std::string& key) const;
-	std::string configText(const std::string& key) const;
-	void setConfigRaw(const std::string& key, const std::string& text, char type);   // preload a stored value ('s', 'i', 'b')
+	bool hasConfig(const string& key) const;
+	string configText(const string& key) const;
+	void setConfigRaw(const string& key, const string& text, char type);   // preload a stored value ('s', 'i', 'b')
 	size_t subscriptions() const;
 	size_t registeredCommands() const;
 	size_t registeredMenus() const;
@@ -183,12 +189,12 @@ public:
 
 	// ---- the table (public so static C functions can reach the state)
 	struct Impl;
-	Impl* impl() { return impl_.get(); }
+	Impl* impl() { return pimpl.get(); }
 
 private:
 	friend struct Impl;
-	std::unique_ptr<Impl> impl_;
-	dcapi2_plugin_desc desc_ {};
+	unique_ptr<Impl> pimpl;
+	dcapi2_plugin_desc desc {};
 };
 
 } // namespace mock

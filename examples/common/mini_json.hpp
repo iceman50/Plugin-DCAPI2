@@ -45,6 +45,9 @@
 
 namespace dcx { namespace json {
 
+using std::string_view, std::to_string;
+using std::pair, std::vector;
+
 struct Value {
 	enum class Type { Null, Bool, Number, String, Array, Object };
 
@@ -52,27 +55,27 @@ struct Value {
 	bool boolean = false;
 	double number = 0;
 	std::string string;
-	std::vector<Value> items;                              // an array's elements
-	std::vector<std::pair<std::string, Value>> members;    // an object's members, in the order they were written
+	vector<Value> items;                         // an array's elements
+	vector<pair<std::string, Value>> members;    // an object's members, in the order they were written
 
 	bool is_object() const noexcept { return type == Type::Object; }
 	bool is_array() const noexcept { return type == Type::Array; }
 	bool is_string() const noexcept { return type == Type::String; }
 
 	/** The member of an object with this name (the first, if it is repeated), or nullptr. */
-	const Value* get(std::string_view key) const noexcept {
+	const Value* get(string_view key) const noexcept {
 		if(type != Type::Object) return nullptr;
 		for(const auto& member: members) if(member.first == key) return &member.second;
 		return nullptr;
 	}
 
 	/** The text of a string member, or `fallback` when it is missing or not a string. */
-	std::string string_or(std::string_view key, std::string_view fallback = {}) const {
+	std::string string_or(string_view key, string_view fallback = {}) const {
 		const auto* value = get(key);
 		return value && value->type == Type::String ? value->string : std::string(fallback);
 	}
 
-	bool bool_or(std::string_view key, bool fallback = false) const noexcept {
+	bool bool_or(string_view key, bool fallback = false) const noexcept {
 		const auto* value = get(key);
 		return value && value->type == Type::Bool ? value->boolean : fallback;
 	}
@@ -87,36 +90,36 @@ namespace detail {
 
 class Reader {
 public:
-	Reader(std::string_view text, const Limits& limits) : text_(text), limits_(limits) {}
+	Reader(string_view text, const Limits& limits) : input(text), bounds(limits) {}
 
 	bool run(Value& out, std::string* error) {
 		skip_space();
 		if(!value(out, 0)) { report(error); return false; }
 		skip_space();
-		if(pos_ != text_.size()) { fail("unexpected text after the value"); report(error); return false; }
+		if(cursor != input.size()) { fail("unexpected text after the value"); report(error); return false; }
 		return true;
 	}
 
 private:
-	void fail(const char* what) { if(!error_) error_ = what; }
+	void fail(const char* what) { if(!failure) failure = what; }
 	void report(std::string* error) const {
-		if(error) *error = std::string(error_ ? error_ : "invalid JSON") + " (at byte " + std::to_string(pos_) + ")";
+		if(error) *error = std::string(failure ? failure : "invalid JSON") + " (at byte " + to_string(cursor) + ")";
 	}
 
 	void skip_space() noexcept {
-		while(pos_ < text_.size() && (text_[pos_] == ' ' || text_[pos_] == '\t' || text_[pos_] == '\n' || text_[pos_] == '\r')) ++pos_;
+		while(cursor < input.size() && (input[cursor] == ' ' || input[cursor] == '\t' || input[cursor] == '\n' || input[cursor] == '\r')) ++cursor;
 	}
 
-	bool literal(std::string_view word) noexcept {
-		if(text_.substr(pos_, word.size()) != word) return false;
-		pos_ += word.size();
+	bool literal(string_view word) noexcept {
+		if(input.substr(cursor, word.size()) != word) return false;
+		cursor += word.size();
 		return true;
 	}
 
 	bool value(Value& out, size_t depth) {
-		if(++nodes_ > limits_.max_nodes) { fail("too many values"); return false; }
-		if(pos_ >= text_.size()) { fail("unexpected end of the text"); return false; }
-		const char c = text_[pos_];
+		if(++nodes > bounds.max_nodes) { fail("too many values"); return false; }
+		if(cursor >= input.size()) { fail("unexpected end of the text"); return false; }
+		const char c = input[cursor];
 		if(c == '{') return object(out, depth);
 		if(c == '[') return array(out, depth);
 		if(c == '"') { out.type = Value::Type::String; return string(out.string); }
@@ -129,45 +132,45 @@ private:
 	}
 
 	bool object(Value& out, size_t depth) {
-		if(depth >= limits_.max_depth) { fail("nested too deeply"); return false; }
+		if(depth >= bounds.max_depth) { fail("nested too deeply"); return false; }
 		out.type = Value::Type::Object;
-		++pos_;                                   // {
+		++cursor;                                   // {
 		skip_space();
-		if(pos_ < text_.size() && text_[pos_] == '}') { ++pos_; return true; }
+		if(cursor < input.size() && input[cursor] == '}') { ++cursor; return true; }
 		for(;;) {
 			skip_space();
-			if(pos_ >= text_.size() || text_[pos_] != '"') { fail("an object member needs a name in quotes"); return false; }
+			if(cursor >= input.size() || input[cursor] != '"') { fail("an object member needs a name in quotes"); return false; }
 			std::string key;
 			if(!string(key)) return false;
 			skip_space();
-			if(pos_ >= text_.size() || text_[pos_] != ':') { fail("expected ':'"); return false; }
-			++pos_;
+			if(cursor >= input.size() || input[cursor] != ':') { fail("expected ':'"); return false; }
+			++cursor;
 			skip_space();
 			out.members.emplace_back(std::move(key), Value());
 			if(!value(out.members.back().second, depth + 1)) return false;
 			skip_space();
-			if(pos_ >= text_.size()) { fail("unexpected end of the text"); return false; }
-			if(text_[pos_] == ',') { ++pos_; continue; }
-			if(text_[pos_] == '}') { ++pos_; return true; }
+			if(cursor >= input.size()) { fail("unexpected end of the text"); return false; }
+			if(input[cursor] == ',') { ++cursor; continue; }
+			if(input[cursor] == '}') { ++cursor; return true; }
 			fail("expected ',' or '}'");
 			return false;
 		}
 	}
 
 	bool array(Value& out, size_t depth) {
-		if(depth >= limits_.max_depth) { fail("nested too deeply"); return false; }
+		if(depth >= bounds.max_depth) { fail("nested too deeply"); return false; }
 		out.type = Value::Type::Array;
-		++pos_;                                   // [
+		++cursor;                                   // [
 		skip_space();
-		if(pos_ < text_.size() && text_[pos_] == ']') { ++pos_; return true; }
+		if(cursor < input.size() && input[cursor] == ']') { ++cursor; return true; }
 		for(;;) {
 			skip_space();
 			out.items.emplace_back();
 			if(!value(out.items.back(), depth + 1)) return false;
 			skip_space();
-			if(pos_ >= text_.size()) { fail("unexpected end of the text"); return false; }
-			if(text_[pos_] == ',') { ++pos_; continue; }
-			if(text_[pos_] == ']') { ++pos_; return true; }
+			if(cursor >= input.size()) { fail("unexpected end of the text"); return false; }
+			if(input[cursor] == ',') { ++cursor; continue; }
+			if(input[cursor] == ']') { ++cursor; return true; }
 			fail("expected ',' or ']'");
 			return false;
 		}
@@ -181,14 +184,14 @@ private:
 	}
 
 	bool hex4(uint32_t& out) noexcept {
-		if(pos_ + 4 > text_.size()) return false;
+		if(cursor + 4 > input.size()) return false;
 		uint32_t value = 0;
 		for(size_t i = 0; i < 4; ++i) {
-			const int digit = hex_digit(text_[pos_ + i]);
+			const int digit = hex_digit(input[cursor + i]);
 			if(digit < 0) return false;
 			value = value * 16 + static_cast<uint32_t>(digit);
 		}
-		pos_ += 4;
+		cursor += 4;
 		out = value;
 		return true;
 	}
@@ -205,15 +208,15 @@ private:
 	}
 
 	bool string(std::string& out) {
-		++pos_;                                   // the opening quote
+		++cursor;                                   // the opening quote
 		for(;;) {
-			if(pos_ >= text_.size()) { fail("the string is not closed"); return false; }
-			const char c = text_[pos_++];
+			if(cursor >= input.size()) { fail("the string is not closed"); return false; }
+			const char c = input[cursor++];
 			if(c == '"') return true;
 			if(static_cast<unsigned char>(c) < 0x20) { fail("a control character in a string"); return false; }
 			if(c != '\\') { out += c; continue; }
-			if(pos_ >= text_.size()) { fail("the string is not closed"); return false; }
-			const char e = text_[pos_++];
+			if(cursor >= input.size()) { fail("the string is not closed"); return false; }
+			const char e = input[cursor++];
 			switch(e) {
 			case '"': out += '"'; break;
 			case '\\': out += '\\'; break;
@@ -228,11 +231,11 @@ private:
 				if(!hex4(cp)) { fail("a bad \\u escape"); return false; }
 				if(cp >= 0xD800 && cp <= 0xDBFF) {                       // the first half of a surrogate pair
 					uint32_t low = 0;
-					const size_t saved = pos_;
-					if(pos_ + 1 < text_.size() && text_[pos_] == '\\' && text_[pos_ + 1] == 'u') {
-						pos_ += 2;
+					const size_t saved = cursor;
+					if(cursor + 1 < input.size() && input[cursor] == '\\' && input[cursor + 1] == 'u') {
+						cursor += 2;
 						if(hex4(low) && low >= 0xDC00 && low <= 0xDFFF) cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
-						else { pos_ = saved; cp = 0xFFFD; }
+						else { cursor = saved; cp = 0xFFFD; }
 					} else {
 						cp = 0xFFFD;
 					}
@@ -248,32 +251,32 @@ private:
 	}
 
 	bool number(Value& out) {
-		const size_t start = pos_;
-		if(text_[pos_] == '-') ++pos_;
-		if(pos_ >= text_.size()) { fail("a number ends too soon"); return false; }
-		if(text_[pos_] == '0') {
-			++pos_;
-		} else if(text_[pos_] >= '1' && text_[pos_] <= '9') {
-			while(pos_ < text_.size() && text_[pos_] >= '0' && text_[pos_] <= '9') ++pos_;
+		const size_t start = cursor;
+		if(input[cursor] == '-') ++cursor;
+		if(cursor >= input.size()) { fail("a number ends too soon"); return false; }
+		if(input[cursor] == '0') {
+			++cursor;
+		} else if(input[cursor] >= '1' && input[cursor] <= '9') {
+			while(cursor < input.size() && input[cursor] >= '0' && input[cursor] <= '9') ++cursor;
 		} else {
 			fail("invalid number");
 			return false;
 		}
-		if(pos_ < text_.size() && text_[pos_] == '.') {
-			++pos_;
-			const size_t digits = pos_;
-			while(pos_ < text_.size() && text_[pos_] >= '0' && text_[pos_] <= '9') ++pos_;
-			if(pos_ == digits) { fail("invalid number"); return false; }
+		if(cursor < input.size() && input[cursor] == '.') {
+			++cursor;
+			const size_t digits = cursor;
+			while(cursor < input.size() && input[cursor] >= '0' && input[cursor] <= '9') ++cursor;
+			if(cursor == digits) { fail("invalid number"); return false; }
 		}
-		if(pos_ < text_.size() && (text_[pos_] == 'e' || text_[pos_] == 'E')) {
-			++pos_;
-			if(pos_ < text_.size() && (text_[pos_] == '+' || text_[pos_] == '-')) ++pos_;
-			const size_t digits = pos_;
-			while(pos_ < text_.size() && text_[pos_] >= '0' && text_[pos_] <= '9') ++pos_;
-			if(pos_ == digits) { fail("invalid number"); return false; }
+		if(cursor < input.size() && (input[cursor] == 'e' || input[cursor] == 'E')) {
+			++cursor;
+			if(cursor < input.size() && (input[cursor] == '+' || input[cursor] == '-')) ++cursor;
+			const size_t digits = cursor;
+			while(cursor < input.size() && input[cursor] >= '0' && input[cursor] <= '9') ++cursor;
+			if(cursor == digits) { fail("invalid number"); return false; }
 		}
 		double parsed = 0;
-		if(!to_double(text_.substr(start, pos_ - start), parsed)) { fail("invalid number"); return false; }
+		if(!to_double(input.substr(start, cursor - start), parsed)) { fail("invalid number"); return false; }
 		out.type = Value::Type::Number;
 		out.number = parsed;
 		return true;
@@ -281,7 +284,7 @@ private:
 
 	/** The grammar has been checked: `digits` is -?int(.frac)?([eE][+-]?exp)? and nothing else. A value too large for a double
 	 * is still well-formed JSON: it becomes 0 (a stand-in, as in most readers) and the reading goes on. */
-	static bool to_double(std::string_view digits, double& out) {
+	static bool to_double(string_view digits, double& out) {
 #if defined(DCX_JSON_NO_FROM_CHARS) || !defined(__cpp_lib_to_chars) || __cpp_lib_to_chars < 201611L
 		// A standard library without floating-point from_chars (libc++ before LLVM 20, for one): strtod, which reads the decimal
 		// point of the current locale, so the '.' is changed to it.
@@ -301,17 +304,17 @@ private:
 #endif
 	}
 
-	std::string_view text_;
-	Limits limits_;
-	size_t pos_ = 0;
-	size_t nodes_ = 0;
-	const char* error_ = nullptr;
+	string_view input;
+	Limits bounds;
+	size_t cursor = 0;
+	size_t nodes = 0;
+	const char* failure = nullptr;
 };
 
 } // namespace detail
 
 /** Read `text` into `out`. Returns false (and says why in `error`, if given) for anything that is not one well-formed JSON value. */
-inline bool parse(std::string_view text, Value& out, std::string* error = nullptr, const Limits& limits = Limits()) {
+inline bool parse(string_view text, Value& out, std::string* error = nullptr, const Limits& limits = Limits()) {
 	out = Value();
 	try {
 		detail::Reader reader(text, limits);

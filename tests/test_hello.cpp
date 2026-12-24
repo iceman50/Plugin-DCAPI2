@@ -18,6 +18,9 @@
 
 #include "testing.hpp"
 
+using std::string, std::to_string;
+using std::cerr;
+
 using namespace mock;
 
 namespace {
@@ -25,18 +28,18 @@ struct W {
 	Mock m;
 	Hub* hub = nullptr;
 	explicit W(Options o = options("hello", "hello")) : m(std::move(o)) {
-		std::string error;
-		if(!m.load(error)) { std::cerr << "load failed: " << error << "\n"; std::exit(3); }
+		string error;
+		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		hub = &m.addHub("adc://hub.example.org:411", "Example Hub", "Me");
 	}
 	W(const W&) = delete;
-	std::string lastLocal() { for(auto it = m.sent.rbegin(); it != m.sent.rend(); ++it) if(it->kind == "local") return it->text; return ""; }
+	string lastLocal() { for(auto it = m.sent.rbegin(); it != m.sent.rend(); ++it) if(it->kind == "local") return it->text; return ""; }
 };
 }
 
 TEST(describe_and_start) {
 	W w;
-	CHECK_EQ(w.m.describedName, std::string("Hello"));
+	CHECK_EQ(w.m.describedName, string("Hello"));
 	CHECK_EQ(w.m.describedUuid, w.m.manifestUuid);
 	CHECK_EQ(w.m.describedVersion, w.m.manifestVersion);
 	CHECK_EQ(w.m.start(), DCAPI2_OK);
@@ -53,9 +56,9 @@ TEST(the_command_greets_in_the_window_it_was_typed_in) {
 	W w;
 	CHECK_EQ(w.m.start(), DCAPI2_OK);
 	CHECK(w.m.runCommand("/hello", w.hub->id));
-	CHECK_EQ(w.lastLocal(), std::string("Hello!"));
+	CHECK_EQ(w.lastLocal(), string("Hello!"));
 	CHECK(w.m.runCommand("/hello Alice", w.hub->id));
-	CHECK_EQ(w.lastLocal(), std::string("Hello! Alice"));
+	CHECK_EQ(w.lastLocal(), string("Hello! Alice"));
 	CHECK_NO_MISTAKES(w.m);
 	w.m.stop();
 }
@@ -66,14 +69,14 @@ TEST(a_setting_changes_the_greeting) {
 	CHECK_EQ(w.m.userSetting("greeting", "Howdy"), DCAPI2_OK);
 	w.m.sync();
 	CHECK(w.m.runCommand("/hello Bob", w.hub->id));
-	CHECK_EQ(w.lastLocal(), std::string("Howdy Bob"));
+	CHECK_EQ(w.lastLocal(), string("Howdy Bob"));
 	w.m.stop();
 }
 
 TEST(chat_is_counted_and_the_menu_reports_it) {
 	W w;
 	CHECK_EQ(w.m.start(), DCAPI2_OK);
-	for(int i = 0; i < 3; ++i) w.m.chat(DCAPI2_EV_CHAT_IN, w.hub->id, 0, "Bob", "hi " + std::to_string(i));
+	for(int i = 0; i < 3; ++i) w.m.chat(DCAPI2_EV_CHAT_IN, w.hub->id, 0, "Bob", "hi " + to_string(i));
 	w.m.sync();
 	CHECK(w.m.clickMenu(DCAPI2_MENU_PLUGINS, "Hello: how much was said?"));
 	CHECK_CONTAINS(w.m.lastNotification(), "3 chat messages");
@@ -108,9 +111,9 @@ TEST(the_hub_and_user_menus_answer_in_the_hub_window) {
 	CHECK_EQ(w.m.start(), DCAPI2_OK);
 	auto& alice = w.m.addUser(w.hub->id, "Alice", cid(1));
 	CHECK(w.m.clickMenu(DCAPI2_MENU_HUB, "Hello: greet this hub", w.hub->id));
-	CHECK_EQ(w.lastLocal(), std::string("Hello! Example Hub"));
+	CHECK_EQ(w.lastLocal(), string("Hello! Example Hub"));
 	CHECK(w.m.clickMenu(DCAPI2_MENU_USER, "Hello: greet this user", w.hub->id, alice.id));
-	CHECK_EQ(w.lastLocal(), std::string("Hello! Alice"));
+	CHECK_EQ(w.lastLocal(), string("Hello! Alice"));
 	CHECK_NO_MISTAKES(w.m);
 	w.m.stop();
 }

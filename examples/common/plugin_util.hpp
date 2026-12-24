@@ -47,11 +47,18 @@
 
 namespace dcx {
 
+using std::string, std::string_view, std::to_string;
+using std::vector;
+using std::min;
+using std::errc;
+using std::enable_if_t, std::is_same_v;
+using std::from_chars;
+
 // ---- UTF-8 ----------------------------------------------------------------------------------------------
 
 /** Decode the code point that begins at s[i]. Returns its length in bytes, or 0 when the bytes are not well-formed UTF-8
  (an overlong form, a surrogate, a value past U+10FFFF, a truncated sequence). The same rules as the host's. */
-inline size_t utf8_decode(std::string_view s, size_t i, uint32_t& cp) noexcept {
+inline size_t utf8_decode(string_view s, size_t i, uint32_t& cp) noexcept {
 	const auto c = static_cast<unsigned char>(s[i]);
 	if(c < 0x80) { cp = c; return 1; }
 	size_t extra;
@@ -72,7 +79,7 @@ inline size_t utf8_decode(std::string_view s, size_t i, uint32_t& cp) noexcept {
 	return extra + 1;
 }
 
-inline bool valid_utf8(std::string_view s) noexcept {
+inline bool valid_utf8(string_view s) noexcept {
 	for(size_t i = 0; i < s.size();) {
 		uint32_t cp = 0;
 		const size_t n = utf8_decode(s, i, cp);
@@ -83,7 +90,7 @@ inline bool valid_utf8(std::string_view s) noexcept {
 }
 
 /** What the host accepts as text from a plugin: UTF-8, with no control character other than tab, CR and LF (and no DEL). */
-inline bool valid_plugin_text(std::string_view s) noexcept {
+inline bool valid_plugin_text(string_view s) noexcept {
 	for(const char c: s) {
 		const auto u = static_cast<unsigned char>(c);
 		if((u < 0x20 && u != '\t' && u != '\r' && u != '\n') || u == 0x7F) return false;
@@ -99,7 +106,7 @@ inline bool is_layout_control(uint32_t cp) noexcept {
 }
 
 /** `s` cut to at most `max` bytes, never in the middle of a character. */
-inline std::string_view truncate_utf8(std::string_view s, size_t max) noexcept {
+inline string_view truncate_utf8(string_view s, size_t max) noexcept {
 	if(s.size() <= max) return s;
 	size_t cut = max;
 	while(cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0) == 0x80) --cut;
@@ -112,9 +119,9 @@ inline std::string_view truncate_utf8(std::string_view s, size_t max) noexcept {
  * controls are dropped, and the result is cut to `max_bytes` (0: no limit) at a character boundary, ending in "…" when it was.
  * Only about max_bytes of the input are looked at, so a huge message costs no more than a small one.
  */
-inline std::string clean(std::string_view in, size_t max_bytes = 0, bool single_line = true) {
-	std::string out;
-	out.reserve(max_bytes ? std::min(in.size(), max_bytes + 4) : in.size());
+inline string clean(string_view in, size_t max_bytes = 0, bool single_line = true) {
+	string out;
+	out.reserve(max_bytes ? min(in.size(), max_bytes + 4) : in.size());
 	for(size_t i = 0; i < in.size();) {
 		if(max_bytes && out.size() > max_bytes) break;
 		uint32_t cp = 0;
@@ -134,7 +141,7 @@ inline std::string clean(std::string_view in, size_t max_bytes = 0, bool single_
 	}
 	if(max_bytes && out.size() > max_bytes) {
 		const auto kept = truncate_utf8(out, max_bytes >= 3 ? max_bytes - 3 : max_bytes);
-		std::string cut(kept);
+		string cut(kept);
 		if(max_bytes >= 3) cut += "\xE2\x80\xA6";
 		return cut;
 	}
@@ -145,13 +152,13 @@ inline std::string clean(std::string_view in, size_t max_bytes = 0, bool single_
 
 inline char lower_char(char c) noexcept { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
-inline std::string to_lower(std::string_view s) {
-	std::string out(s);
+inline string to_lower(string_view s) {
+	string out(s);
 	for(auto& c: out) c = lower_char(c);
 	return out;
 }
 
-inline bool iequals(std::string_view a, std::string_view b) noexcept {
+inline bool iequals(string_view a, string_view b) noexcept {
 	if(a.size() != b.size()) return false;
 	for(size_t i = 0; i < a.size(); ++i) if(lower_char(a[i]) != lower_char(b[i])) return false;
 	return true;
@@ -159,7 +166,7 @@ inline bool iequals(std::string_view a, std::string_view b) noexcept {
 
 inline bool is_space(char c) noexcept { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 
-inline std::string_view trim(std::string_view s) noexcept {
+inline string_view trim(string_view s) noexcept {
 	while(!s.empty() && is_space(s.front())) s.remove_prefix(1);
 	while(!s.empty() && is_space(s.back())) s.remove_suffix(1);
 	return s;
@@ -169,29 +176,29 @@ inline std::string_view trim(std::string_view s) noexcept {
  * Split on one separator character. Empty parts are kept only when asked for. The parts are views into `s`: it must outlive them.
  * (A std::string that is a temporary does not, so that is refused when the code is compiled; keep the string in a variable.)
  */
-inline std::vector<std::string_view> split(std::string_view s, char separator, bool keep_empty = false) {
-	std::vector<std::string_view> parts;
+inline vector<string_view> split(string_view s, char separator, bool keep_empty = false) {
+	vector<string_view> parts;
 	size_t start = 0;
 	for(;;) {
 		const size_t end = s.find(separator, start);
-		const auto part = s.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start);
+		const auto part = s.substr(start, end == string_view::npos ? string_view::npos : end - start);
 		if(keep_empty || !part.empty()) parts.push_back(part);
-		if(end == std::string_view::npos) break;
+		if(end == string_view::npos) break;
 		start = end + 1;
 	}
 	return parts;
 }
-template<class S, class = std::enable_if_t<std::is_same_v<S, std::string>>>
-std::vector<std::string_view> split(S&&, char, bool = false) = delete;
+template<class S, class = enable_if_t<is_same_v<S, string>>>
+vector<string_view> split(S&&, char, bool = false) = delete;
 
 /** A whole decimal number, optionally signed, and nothing else (surrounding white space is ignored). */
-inline bool parse_i64(std::string_view s, int64_t& out) noexcept {
+inline bool parse_i64(string_view s, int64_t& out) noexcept {
 	s = trim(s);
 	if(s.empty()) return false;
 	int64_t value = 0;
 	const char* end = s.data() + s.size();
-	const auto result = std::from_chars(s.data(), end, value);
-	if(result.ec != std::errc() || result.ptr != end) return false;
+	const auto result = from_chars(s.data(), end, value);
+	if(result.ec != errc() || result.ptr != end) return false;
 	out = value;
 	return true;
 }
@@ -203,7 +210,7 @@ inline bool is_word_char(char c) noexcept {
 }
 
 /** 39 characters of RFC 4648 base32 (A-Z, 2-7): the form of a CID and of a root hash (TTH) on the wire. */
-inline bool is_base32_id(std::string_view s) noexcept {
+inline bool is_base32_id(string_view s) noexcept {
 	if(s.size() != 39) return false;
 	for(const char c: s) if(!((c >= 'A' && c <= 'Z') || (c >= '2' && c <= '7'))) return false;
 	return true;
@@ -219,51 +226,51 @@ inline bool is_base32_id(std::string_view s) noexcept {
 class Needle {
 public:
 	Needle() = default;
-	explicit Needle(std::string_view pattern, bool whole_word = false) : pattern_(to_lower(pattern)), whole_word_(whole_word) {
-		fail_.assign(pattern_.size(), 0);
-		for(size_t i = 1, k = 0; i < pattern_.size(); ++i) {
-			while(k > 0 && pattern_[i] != pattern_[k]) k = fail_[k - 1];
-			if(pattern_[i] == pattern_[k]) ++k;
-			fail_[i] = static_cast<uint32_t>(k);
+	explicit Needle(string_view pattern, bool whole_word = false) : lowered(to_lower(pattern)), whole(whole_word) {
+		fail.assign(lowered.size(), 0);
+		for(size_t i = 1, k = 0; i < lowered.size(); ++i) {
+			while(k > 0 && lowered[i] != lowered[k]) k = fail[k - 1];
+			if(lowered[i] == lowered[k]) ++k;
+			fail[i] = static_cast<uint32_t>(k);
 		}
 	}
 
-	bool empty() const noexcept { return pattern_.empty(); }
-	const std::string& text() const noexcept { return pattern_; }
-	bool whole_word() const noexcept { return whole_word_; }
-	size_t size() const noexcept { return pattern_.size(); }
+	bool empty() const noexcept { return lowered.empty(); }
+	const string& text() const noexcept { return lowered; }
+	bool whole_word() const noexcept { return whole; }
+	size_t size() const noexcept { return lowered.size(); }
 
 	/** The first match that starts at `from` or later in `haystack` (lower-cased by the caller), or npos. */
-	size_t find(std::string_view haystack, size_t from = 0) const noexcept {
-		const size_t m = pattern_.size();
-		if(m == 0 || haystack.size() < m || from > haystack.size() - m) return std::string_view::npos;
+	size_t find(string_view haystack, size_t from = 0) const noexcept {
+		const size_t m = lowered.size();
+		if(m == 0 || haystack.size() < m || from > haystack.size() - m) return string_view::npos;
 		size_t k = 0;
 		for(size_t i = from; i < haystack.size(); ++i) {
-			while(k > 0 && haystack[i] != pattern_[k]) k = fail_[k - 1];
-			if(haystack[i] == pattern_[k]) ++k;
+			while(k > 0 && haystack[i] != lowered[k]) k = fail[k - 1];
+			if(haystack[i] == lowered[k]) ++k;
 			if(k == m) {
 				const size_t start = i + 1 - m;
 				if(boundaries_ok(haystack, start)) return start;
-				k = fail_[k - 1];       // go on: another match may overlap this one
+				k = fail[k - 1];       // go on: another match may overlap this one
 			}
 		}
-		return std::string_view::npos;
+		return string_view::npos;
 	}
 
 private:
 	// A word match must not touch a word on either side. An edge of the pattern that is punctuation (a nick like "[PT]Bob"
 	// begins with one) needs no gap: it is a boundary already.
-	bool boundaries_ok(std::string_view haystack, size_t start) const noexcept {
-		if(!whole_word_) return true;
-		const size_t end = start + pattern_.size();
-		if(start > 0 && is_word_char(pattern_.front()) && is_word_char(haystack[start - 1])) return false;
-		if(end < haystack.size() && is_word_char(pattern_.back()) && is_word_char(haystack[end])) return false;
+	bool boundaries_ok(string_view haystack, size_t start) const noexcept {
+		if(!whole) return true;
+		const size_t end = start + lowered.size();
+		if(start > 0 && is_word_char(lowered.front()) && is_word_char(haystack[start - 1])) return false;
+		if(end < haystack.size() && is_word_char(lowered.back()) && is_word_char(haystack[end])) return false;
 		return true;
 	}
 
-	std::string pattern_;
-	std::vector<uint32_t> fail_;
-	bool whole_word_ = false;
+	string lowered;
+	vector<uint32_t> fail;
+	bool whole = false;
 };
 
 /**
@@ -271,8 +278,8 @@ private:
  * only. Empty parts, text that is not UTF-8 and parts of more than `max_len` bytes are skipped, and no more than `max_count`
  * are taken, so the cost of looking for them has an upper bound whatever the user typed.
  */
-inline std::vector<Needle> parse_needles(std::string_view list, char separator, size_t max_count, size_t max_len) {
-	std::vector<Needle> needles;
+inline vector<Needle> parse_needles(string_view list, char separator, size_t max_count, size_t max_len) {
+	vector<Needle> needles;
 	for(auto part: split(list, separator)) {
 		if(needles.size() >= max_count) break;
 		part = trim(part);
@@ -291,8 +298,8 @@ inline std::vector<Needle> parse_needles(std::string_view list, char separator, 
 struct Range { size_t start = 0, end = 0; };
 
 /** Every bare root hash (a whole word of 39 base32 characters, as pasted into chat) in `text`. */
-inline std::vector<Range> find_tth(std::string_view text) {
-	std::vector<Range> found;
+inline vector<Range> find_tth(string_view text) {
+	vector<Range> found;
 	size_t i = 0;
 	while(i < text.size()) {
 		if(!is_word_char(text[i])) { ++i; continue; }
@@ -307,8 +314,8 @@ inline std::vector<Range> find_tth(std::string_view text) {
 /** An issue or ticket number as written in chat: '#' and one to seven digits, standing alone ("see #123", "(#45)", "#7.").
  Not "a#9", not "##3" (a heading), not "#12ab". */
 struct Reference { Range range; uint32_t number = 0; };
-inline std::vector<Reference> find_references(std::string_view text) {
-	std::vector<Reference> found;
+inline vector<Reference> find_references(string_view text) {
+	vector<Reference> found;
 	for(size_t i = 0; i < text.size(); ++i) {
 		if(text[i] != '#' || (i > 0 && (is_word_char(text[i - 1]) || text[i - 1] == '#'))) continue;
 		size_t j = i + 1;
@@ -325,22 +332,22 @@ inline std::vector<Reference> find_references(std::string_view text) {
 // ---- numbers for people ---------------------------------------------------------------------------------
 
 /** 1536 -> "1.50 KiB". */
-inline std::string format_bytes(uint64_t n) {
+inline string format_bytes(uint64_t n) {
 	static const char* const units[] = { "B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB" };
-	if(n < 1024) return std::to_string(n) + " B";
+	if(n < 1024) return to_string(n) + " B";
 	double value = static_cast<double>(n);
 	size_t unit = 0;
 	while(value >= 1024.0 && unit + 1 < sizeof(units) / sizeof(units[0])) { value /= 1024.0; ++unit; }
 	char buffer[48];
-	std::snprintf(buffer, sizeof(buffer), "%.2f %s", value, units[unit]);
+	snprintf(buffer, sizeof(buffer), "%.2f %s", value, units[unit]);
 	return buffer;
 }
 
-inline std::string format_rate(uint64_t bytes_per_second) { return format_bytes(bytes_per_second) + "/s"; }
+inline string format_rate(uint64_t bytes_per_second) { return format_bytes(bytes_per_second) + "/s"; }
 
 /** 1234567 -> "1,234,567". */
-inline std::string format_count(uint64_t n) {
-	std::string digits = std::to_string(n), out;
+inline string format_count(uint64_t n) {
+	string digits = to_string(n), out;
 	for(size_t i = 0; i < digits.size(); ++i) {
 		if(i > 0 && (digits.size() - i) % 3 == 0) out += ',';
 		out += digits[i];
@@ -349,13 +356,13 @@ inline std::string format_count(uint64_t n) {
 }
 
 /** 90061 -> "1d 1h 1m"; 3725 -> "1h 2m"; 125 -> "2m 5s"; 45 -> "45s". Seconds are left out once the time is an hour or more. */
-inline std::string format_duration(uint64_t seconds) {
+inline string format_duration(uint64_t seconds) {
 	const uint64_t days = seconds / 86400, hours = seconds % 86400 / 3600, minutes = seconds % 3600 / 60, secs = seconds % 60;
-	std::string out;
-	if(days) out += std::to_string(days) + "d ";
-	if(days || hours) out += std::to_string(hours) + "h ";
-	if(days || hours || minutes) out += std::to_string(minutes) + "m";
-	if(!days && !hours) out += (minutes ? " " : "") + std::to_string(secs) + "s";
+	string out;
+	if(days) out += to_string(days) + "d ";
+	if(days || hours) out += to_string(hours) + "h ";
+	if(days || hours || minutes) out += to_string(minutes) + "m";
+	if(!days && !hours) out += (minutes ? " " : "") + to_string(secs) + "s";
 	while(!out.empty() && out.back() == ' ') out.pop_back();
 	return out;
 }
@@ -385,10 +392,10 @@ inline DateTime utc_from_unix(uint64_t seconds) noexcept {
 }
 
 /** "2026-12-23T14:05:09Z". */
-inline std::string format_utc(uint64_t seconds) {
+inline string format_utc(uint64_t seconds) {
 	const auto t = utc_from_unix(seconds);
 	char buffer[80];       // (a time has 20 characters; the room is for the compiler, which cannot know the ranges of the fields)
-	std::snprintf(buffer, sizeof(buffer), "%04d-%02u-%02uT%02u:%02u:%02uZ", t.year, t.month, t.day, t.hour, t.minute, t.second);
+	snprintf(buffer, sizeof(buffer), "%04d-%02u-%02uT%02u:%02u:%02uZ", t.year, t.month, t.day, t.hour, t.minute, t.second);
 	return buffer;
 }
 

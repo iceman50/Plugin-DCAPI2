@@ -60,6 +60,13 @@
 #include <string_view>
 #include <vector>
 
+using std::string, std::string_view, std::to_string;
+using std::array, std::deque, std::less, std::map, std::set, std::vector;
+using std::make_unique, std::unique_ptr;
+using std::atomic, std::lock_guard, std::memory_order_relaxed, std::mutex;
+using std::max, std::min, std::remove_if, std::sort;
+namespace chrono = std::chrono;
+
 namespace {
 
 constexpr size_t kMaxPatterns = 32;
@@ -73,12 +80,12 @@ constexpr size_t kMaxQueued = 200;            // lines waiting for the log tab
 constexpr size_t kLinesPerSecond = 40;        // what the timer writes out each second (the host takes 500 a second)
 constexpr size_t kRepeatMinBytes = 12;        // "ok" said twice is not a repeat worth hiding
 constexpr size_t kRemembered = 4;             // messages remembered per person, for the repeat rule
-const auto kRepeatWindow = std::chrono::seconds(60);
-const auto kFloodWindow = std::chrono::seconds(10);
+const auto kRepeatWindow = chrono::seconds(60);
+const auto kFloodWindow = chrono::seconds(10);
 
 struct Settings {
-	std::vector<dcx::Needle> hide, mask;
-	std::set<std::string, std::less<>> allow;         // nicks, lower case
+	vector<dcx::Needle> hide, mask;
+	set<string, less<>> allow;                        // nicks, lower case
 	bool repeats = false;
 	int flood = 0;                                    // messages in ten seconds a person may post; 0: no limit
 	bool privateMessages = false;
@@ -89,23 +96,23 @@ struct Settings {
 
 /** What is remembered about one person, to know a repeat and a flood. */
 struct Person {
-	struct Said { uint64_t hash = 0; std::chrono::steady_clock::time_point at; };
-	std::deque<std::chrono::steady_clock::time_point> times;      // the last ten seconds, for the flood rule
-	std::array<Said, kRemembered> said {};
+	struct Said { uint64_t hash = 0; chrono::steady_clock::time_point at; };
+	deque<chrono::steady_clock::time_point> times;      // the last ten seconds, for the flood rule
+	array<Said, kRemembered> said {};
 	size_t saidCount = 0, saidNext = 0;
-	std::chrono::steady_clock::time_point lastSeen;
+	chrono::steady_clock::time_point lastSeen;
 };
 
 enum class Seen { New, Repeat, Flood };
 
 class Memory {
 public:
-	Seen note(const std::string& key, uint64_t hash, bool watchRepeats, int floodLimit, std::chrono::steady_clock::time_point now) {
-		std::lock_guard<std::mutex> lock(mutex_);
-		auto it = people_.find(key);
-		if(it == people_.end()) {
-			if(people_.size() >= kMaxPeople) makeRoom(now);
-			it = people_.emplace(key, Person()).first;
+	Seen note(const string& key, uint64_t hash, bool watchRepeats, int floodLimit, chrono::steady_clock::time_point now) {
+		lock_guard<mutex> lock(mtx);
+		auto it = people.find(key);
+		if(it == people.end()) {
+			if(people.size() >= kMaxPeople) makeRoom(now);
+			it = people.emplace(key, Person()).first;
 		}
 		Person& person = it->second;
 		person.lastSeen = now;
@@ -127,31 +134,31 @@ public:
 	}
 
 	void clear() {
-		std::lock_guard<std::mutex> lock(mutex_);
-		people_.clear();
+		lock_guard<mutex> lock(mtx);
+		people.clear();
 	}
 
 	size_t size() const {
-		std::lock_guard<std::mutex> lock(mutex_);
-		return people_.size();
+		lock_guard<mutex> lock(mtx);
+		return people.size();
 	}
 
 private:
 	// Whoever has been quiet for a minute is forgotten; if that is not enough (an attack with a thousand names) all are.
-	void makeRoom(std::chrono::steady_clock::time_point now) {
-		for(auto it = people_.begin(); it != people_.end();) {
-			if(now - it->second.lastSeen >= kRepeatWindow) it = people_.erase(it);
+	void makeRoom(chrono::steady_clock::time_point now) {
+		for(auto it = people.begin(); it != people.end();) {
+			if(now - it->second.lastSeen >= kRepeatWindow) it = people.erase(it);
 			else ++it;
 		}
-		if(people_.size() >= kMaxPeople) people_.clear();
+		if(people.size() >= kMaxPeople) people.clear();
 	}
 
-	mutable std::mutex mutex_;
-	std::map<std::string, Person> people_;
+	mutable mutex mtx;
+	map<string, Person> people;
 };
 
 /** What a message says, so that the same words in other spacing and case are the same: lower case, one space between words. */
-uint64_t fingerprint(std::string_view text, size_t& normalizedSize) {
+uint64_t fingerprint(string_view text, size_t& normalizedSize) {
 	uint64_t hash = 1469598103934665603ull;       // FNV-1a
 	bool pendingSpace = false, started = false;
 	size_t size = 0;
@@ -167,8 +174,8 @@ uint64_t fingerprint(std::string_view text, size_t& normalizedSize) {
 }
 
 /** The text with the given places (sorted, not overlapping) covered by one asterisk for each character. */
-std::string cover(std::string_view text, const std::vector<dcx::Range>& places) {
-	std::string out;
+string cover(string_view text, const vector<dcx::Range>& places) {
+	string out;
 	out.reserve(text.size());
 	size_t at = 0;
 	for(const auto& place: places) {
@@ -185,60 +192,60 @@ std::string cover(std::string_view text, const std::vector<dcx::Range>& places) 
 class ChatFilter : public dcapi2::Plugin {
 public:
 	dcapi2_status start(dcapi2::Host& host) override {
-		host_ = &host;
-		tab_ = std::make_unique<dcx::LogTab>(host, "Chat Filter");
+		api = &host;
+		logTab = make_unique<dcx::LogTab>(host, "Chat Filter");
 		readSettings();
-		if(!ownNicks_.start(host)) host.info("hub.read was not granted: messages you write yourself may be filtered too");
+		if(!ownNicks.start(host)) host.info("hub.read was not granted: messages you write yourself may be filtered too");
 
 		dcapi2_status status = DCAPI2_OK;
-		chat_ = host.intercept<dcapi2_chat_event>(DCAPI2_EV_CHAT_IN,
+		chat = host.intercept<dcapi2_chat_event>(DCAPI2_EV_CHAT_IN,
 			[this](const dcapi2_chat_event& event, dcapi2_intercept_ctx& ctx) { return filter(event, ctx, false); }, &status);
-		if(!chat_) {
-			host.error(std::string("cannot filter chat: ") + dcapi2::status_name(status));
+		if(!chat) {
+			host.error(string("cannot filter chat: ") + dcapi2::status_name(status));
 			return status == DCAPI2_OK ? DCAPI2_E_FAIL : status;
 		}
-		pm_ = host.intercept<dcapi2_chat_event>(DCAPI2_EV_PM_IN,
+		pm = host.intercept<dcapi2_chat_event>(DCAPI2_EV_PM_IN,
 			[this](const dcapi2_chat_event& event, dcapi2_intercept_ctx& ctx) { return filter(event, ctx, true); }, &status);
-		if(!pm_) host.warning(std::string("cannot filter private messages: ") + dcapi2::status_name(status));
+		if(!pm) host.warning(string("cannot filter private messages: ") + dcapi2::status_name(status));
 
-		timer_ = host.observe(DCAPI2_EV_TIMER_SECOND, [this](int32_t event, const void*) {
+		timer = host.observe(DCAPI2_EV_TIMER_SECOND, [this](int32_t event, const void*) {
 			if(event == DCAPI2_EV_TIMER_SECOND) writeOut();
 		});
-		config_ = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
+		configChanged = host.observe(DCAPI2_EV_CONFIG_CHANGED, [this](int32_t event, const void*) {
 			if(event == DCAPI2_EV_CONFIG_CHANGED) readSettings();
 		});
-		command_ = host.command("chatfilter", "Chat Filter: /chatfilter pause | resume | status | clear",
+		command = host.command("chatfilter", "Chat Filter: /chatfilter pause | resume | status | clear",
 			[this](const dcapi2_command_ctx& ctx) { onCommand(dcx::trim(dcapi2::view(ctx.args))); }, &status);
-		if(!command_) host.warning(std::string("the /chatfilter command is not available: ") + dcapi2::status_name(status));
+		if(!command) host.warning(string("the /chatfilter command is not available: ") + dcapi2::status_name(status));
 
 		host.info("started");
 		return DCAPI2_OK;
 	}
 
 	void stop() override {
-		chat_.reset();
-		pm_.reset();
-		timer_.reset();
-		config_.reset();
-		command_.reset();
-		ownNicks_.stop();
-		tab_->close();
+		chat.reset();
+		pm.reset();
+		timer.reset();
+		configChanged.reset();
+		command.reset();
+		ownNicks.stop();
+		logTab->close();
 	}
 
 private:
 	// ---- settings ----------------------------------------------------------------------------------------------
 
 	/** The patterns of one setting. What cannot be used (too short, too long, too many, not text) is counted and said. */
-	std::vector<dcx::Needle> readPatterns(const char* key) {
-		const std::string list = host_->get_string(key).value_or("");
+	vector<dcx::Needle> readPatterns(const char* key) {
+		const string list = api->get_string(key).value_or("");
 		size_t wanted = 0;
 		for(const auto part: dcx::split(list, ';')) if(!dcx::trim(part).empty()) ++wanted;
 		auto needles = dcx::parse_needles(list, ';', kMaxPatterns, kMaxPatternBytes);
-		needles.erase(std::remove_if(needles.begin(), needles.end(), [](const dcx::Needle& n) { return n.size() < kMinPatternBytes; }), needles.end());
+		needles.erase(remove_if(needles.begin(), needles.end(), [](const dcx::Needle& n) { return n.size() < kMinPatternBytes; }), needles.end());
 		if(needles.size() < wanted) {
-			say(DCAPI2_SEV_WARNING, std::string("setting \"") + key + "\": " + std::to_string(wanted - needles.size()) + " of " + std::to_string(wanted) +
-				" entries are not used (each must be " + std::to_string(kMinPatternBytes) + " to " + std::to_string(kMaxPatternBytes) +
-				" bytes of text, and at most " + std::to_string(kMaxPatterns) + " are read)");
+			say(DCAPI2_SEV_WARNING, string("setting \"") + key + "\": " + to_string(wanted - needles.size()) + " of " + to_string(wanted) +
+				" entries are not used (each must be " + to_string(kMinPatternBytes) + " to " + to_string(kMaxPatternBytes) +
+				" bytes of text, and at most " + to_string(kMaxPatterns) + " are read)");
 		}
 		return needles;
 	}
@@ -248,36 +255,36 @@ private:
 		settings.hide = readPatterns("hide");
 		settings.mask = readPatterns("mask");
 		// (The string is kept in a variable: split() gives views into it, and a temporary would be gone before the loop began.)
-		const std::string allowList = host_->get_string("allow").value_or("");
+		const string allowList = api->get_string("allow").value_or("");
 		for(const auto nick: dcx::split(allowList, ';')) {
 			const auto trimmed = dcx::trim(nick);
 			if(settings.allow.size() >= kMaxAllowed) break;
 			if(!trimmed.empty() && trimmed.size() <= 64 && dcx::valid_utf8(trimmed)) settings.allow.insert(dcx::to_lower(trimmed));
 		}
-		settings.repeats = host_->get_bool("repeats").value_or(false);
-		settings.flood = static_cast<int>(std::min<int64_t>(60, std::max<int64_t>(0, host_->get_int("flood").value_or(0))));
-		settings.privateMessages = host_->get_bool("private").value_or(false);
-		settings.record = host_->get_bool("record").value_or(true);
-		settings_.set(std::move(settings));
+		settings.repeats = api->get_bool("repeats").value_or(false);
+		settings.flood = static_cast<int>(min<int64_t>(60, max<int64_t>(0, api->get_int("flood").value_or(0))));
+		settings.privateMessages = api->get_bool("private").value_or(false);
+		settings.record = api->get_bool("record").value_or(true);
+		live.set(std::move(settings));
 	}
 
 	// ---- the interceptors (any thread) -----------------------------------------------------------------------------
 
 	int32_t filter(const dcapi2_chat_event& event, dcapi2_intercept_ctx& ctx, bool privateMessage) {
-		if(paused_.load(std::memory_order_relaxed)) return DCAPI2_PASS;
-		const auto settings = settings_.get();
+		if(paused.load(memory_order_relaxed)) return DCAPI2_PASS;
+		const auto settings = live.get();
 		if(!settings->any() || (privateMessage && !settings->privateMessages)) return DCAPI2_PASS;
-		const std::string_view text = dcapi2::view(event.text);
+		const string_view text = dcapi2::view(event.text);
 		if(text.empty()) return DCAPI2_PASS;
-		const std::string_view nick = dcapi2::view(event.nick);
-		if(ownNicks_.is_mine(event.hub, nick)) return DCAPI2_PASS;
+		const string_view nick = dcapi2::view(event.nick);
+		if(ownNicks.is_mine(event.hub, nick)) return DCAPI2_PASS;
 		if(!settings->allow.empty() && settings->allow.find(dcx::to_lower(nick)) != settings->allow.end()) return DCAPI2_PASS;
 
-		const std::string_view scanned = dcx::truncate_utf8(text, kMaxScanBytes);
-		const std::string lower = dcx::to_lower(scanned);
+		const string_view scanned = dcx::truncate_utf8(text, kMaxScanBytes);
+		const string lower = dcx::to_lower(scanned);
 
 		for(const auto& needle: settings->hide) {
-			if(needle.find(lower) != std::string_view::npos) {
+			if(needle.find(lower) != string_view::npos) {
 				record(*settings, privateMessage, nick, text, "hidden: it contains \"" + dcx::clean(needle.text(), kMaxPatternBytes) + "\"");
 				return DCAPI2_CONSUME;
 			}
@@ -286,11 +293,11 @@ private:
 		if(settings->repeats || settings->flood > 0) {
 			size_t size = 0;
 			const uint64_t hash = fingerprint(scanned, size);
-			const std::string key = std::string(privateMessage ? "p" : "c") + std::to_string(event.hub) + '\n' + dcx::clean(dcx::to_lower(nick), 128);
+			const string key = string(privateMessage ? "p" : "c") + to_string(event.hub) + '\n' + dcx::clean(dcx::to_lower(nick), 128);
 			const bool watch = settings->repeats && size >= kRepeatMinBytes;
-			switch(memory_.note(key, hash, watch, settings->flood, std::chrono::steady_clock::now())) {
+			switch(memory.note(key, hash, watch, settings->flood, chrono::steady_clock::now())) {
 			case Seen::Flood:
-				record(*settings, privateMessage, nick, text, "hidden: more than " + std::to_string(settings->flood) + " messages in ten seconds");
+				record(*settings, privateMessage, nick, text, "hidden: more than " + to_string(settings->flood) + " messages in ten seconds");
 				return DCAPI2_CONSUME;
 			case Seen::Repeat:
 				record(*settings, privateMessage, nick, text, "hidden: it repeats what was just said");
@@ -302,7 +309,7 @@ private:
 		if(!settings->mask.empty()) {
 			const auto places = placesToCover(*settings, lower);
 			if(!places.empty()) {
-				std::string covered = cover(scanned, places);
+				string covered = cover(scanned, places);
 				covered.append(text.substr(scanned.size()));
 				// The host takes text that is UTF-8 without control characters only. If the message is not (it came from a hub that
 				// sends anything) the words cannot be covered, and showing the message as it is would defeat what was asked: it is
@@ -311,7 +318,7 @@ private:
 					record(*settings, privateMessage, nick, text, "hidden: the words to cover could not be covered");
 					return DCAPI2_CONSUME;
 				}
-				record(*settings, privateMessage, nick, text, "covered " + std::to_string(places.size()) + (places.size() == 1 ? " word" : " words"));
+				record(*settings, privateMessage, nick, text, "covered " + to_string(places.size()) + (places.size() == 1 ? " word" : " words"));
 				return DCAPI2_REPLACE;
 			}
 		}
@@ -319,106 +326,106 @@ private:
 	}
 
 	/** Where the words to cover are: sorted, and joined where they touch or overlap. */
-	static std::vector<dcx::Range> placesToCover(const Settings& settings, const std::string& lower) {
-		std::vector<dcx::Range> found;
+	static vector<dcx::Range> placesToCover(const Settings& settings, const string& lower) {
+		vector<dcx::Range> found;
 		for(const auto& needle: settings.mask) {
 			for(size_t from = 0; found.size() < kMaxMatches;) {
 				const size_t at = needle.find(lower, from);
-				if(at == std::string_view::npos) break;
+				if(at == string_view::npos) break;
 				found.push_back({ at, at + needle.size() });
 				from = at + needle.size();
 			}
 		}
-		std::sort(found.begin(), found.end(), [](const dcx::Range& a, const dcx::Range& b) { return a.start < b.start; });
-		std::vector<dcx::Range> joined;
+		sort(found.begin(), found.end(), [](const dcx::Range& a, const dcx::Range& b) { return a.start < b.start; });
+		vector<dcx::Range> joined;
 		for(const auto& range: found) {
-			if(!joined.empty() && range.start <= joined.back().end) joined.back().end = std::max(joined.back().end, range.end);
+			if(!joined.empty() && range.start <= joined.back().end) joined.back().end = max(joined.back().end, range.end);
 			else joined.push_back(range);
 		}
 		return joined;
 	}
 
 	/** Note what was done, for the log tab. This runs inside the program's chat code: it only puts a line in a queue. */
-	void record(const Settings& settings, bool privateMessage, std::string_view nick, std::string_view text, const std::string& what) {
-		hiddenTotal_.fetch_add(1, std::memory_order_relaxed);
+	void record(const Settings& settings, bool privateMessage, string_view nick, string_view text, const string& what) {
+		hiddenTotal.fetch_add(1, memory_order_relaxed);
 		if(!settings.record) return;
-		std::string line = dcx::clean(nick, 48) + (privateMessage ? " (private)" : "") + " " + what + ": " + dcx::clean(text, 300);
-		std::lock_guard<std::mutex> lock(queueMutex_);
-		if(queue_.size() >= kMaxQueued) { ++notListed_; return; }
-		queue_.push_back(std::move(line));
+		string line = dcx::clean(nick, 48) + (privateMessage ? " (private)" : "") + " " + what + ": " + dcx::clean(text, 300);
+		lock_guard<mutex> lock(queueMutex);
+		if(queue.size() >= kMaxQueued) { ++notListed; return; }
+		queue.push_back(std::move(line));
 	}
 
 	// ---- the plugin's own thread -------------------------------------------------------------------------------
 
 	void writeOut() {
-		std::vector<std::string> lines;
+		vector<string> lines;
 		size_t skipped = 0;
 		{
-			std::lock_guard<std::mutex> lock(queueMutex_);
-			while(!queue_.empty() && lines.size() < kLinesPerSecond) {
-				lines.push_back(std::move(queue_.front()));
-				queue_.pop_front();
+			lock_guard<mutex> lock(queueMutex);
+			while(!queue.empty() && lines.size() < kLinesPerSecond) {
+				lines.push_back(std::move(queue.front()));
+				queue.pop_front();
 			}
-			if(queue_.empty()) { skipped = notListed_; notListed_ = 0; }
+			if(queue.empty()) { skipped = notListed; notListed = 0; }
 		}
 		for(const auto& line: lines) say(DCAPI2_SEV_INFO, line);
-		if(skipped) say(DCAPI2_SEV_WARNING, std::to_string(skipped) + " more messages were filtered than could be listed.");
+		if(skipped) say(DCAPI2_SEV_WARNING, to_string(skipped) + " more messages were filtered than could be listed.");
 	}
 
 	/** Where there is a tab, there; where there is not (the daemon), the system log. */
-	void say(int32_t severity, const std::string& line) {
-		if(tab_ && tab_->is_open()) {
-			tab_->line(severity, line);
+	void say(int32_t severity, const string& line) {
+		if(logTab && logTab->is_open()) {
+			logTab->line(severity, line);
 			return;
 		}
-		if(severity == DCAPI2_SEV_WARNING) host_->warning(dcx::clean(line, 400));
-		else host_->info(dcx::clean(line, 400));
+		if(severity == DCAPI2_SEV_WARNING) api->warning(dcx::clean(line, 400));
+		else api->info(dcx::clean(line, 400));
 	}
 
 	// ---- the command (the interface thread) --------------------------------------------------------------------
 
-	void onCommand(std::string_view args) {
-		const std::string what = dcx::to_lower(args);
+	void onCommand(string_view args) {
+		const string what = dcx::to_lower(args);
 		if(what == "pause") {
-			paused_ = true;
+			paused = true;
 			answer("Chat Filter paused: nothing is hidden or changed until you type /chatfilter resume.");
 		} else if(what == "resume") {
-			paused_ = false;
+			paused = false;
 			answer("Chat Filter is on again.");
 		} else if(what == "clear") {
-			memory_.clear();
+			memory.clear();
 			answer("Chat Filter forgot who said what.");
 		} else if(what == "status" || what.empty()) {
-			const auto settings = settings_.get();
-			answer(std::string(paused_ ? "Paused. " : "On. ") + std::to_string(settings->hide.size()) + " words to hide, " + std::to_string(settings->mask.size()) +
+			const auto settings = live.get();
+			answer(string(paused ? "Paused. " : "On. ") + to_string(settings->hide.size()) + " words to hide, " + to_string(settings->mask.size()) +
 				" to cover, " + (settings->repeats ? "repeats hidden, " : "repeats shown, ") +
-				(settings->flood ? "at most " + std::to_string(settings->flood) + " messages in ten seconds per person, " : std::string("no limit on how fast people post, ")) +
-				std::to_string(hiddenTotal_.load()) + " messages hidden or changed so far, " + std::to_string(memory_.size()) + " people remembered.");
+				(settings->flood ? "at most " + to_string(settings->flood) + " messages in ten seconds per person, " : string("no limit on how fast people post, ")) +
+				to_string(hiddenTotal.load()) + " messages hidden or changed so far, " + to_string(memory.size()) + " people remembered.");
 		} else {
 			answer("Usage: /chatfilter pause | resume | status | clear");
 		}
 	}
 
-	void answer(const std::string& text) {
+	void answer(const string& text) {
 		say(DCAPI2_SEV_INFO, text);
-		if(budget_.take(1, 2)) dcx::notify(*host_, "Chat Filter", text);
+		if(budget.take(1, 2)) dcx::notify(*api, "Chat Filter", text);
 	}
 
-	dcapi2::Host* host_ = nullptr;
-	std::unique_ptr<dcx::LogTab> tab_;
-	dcx::Snapshot<Settings> settings_;
-	dcx::OwnNicks ownNicks_;
-	dcx::NotifyBudget budget_;
-	Memory memory_;
-	std::atomic<bool> paused_ { false };
-	std::atomic<uint64_t> hiddenTotal_ { 0 };
+	dcapi2::Host* api = nullptr;
+	unique_ptr<dcx::LogTab> logTab;
+	dcx::Snapshot<Settings> live;
+	dcx::OwnNicks ownNicks;
+	dcx::NotifyBudget budget;
+	Memory memory;
+	atomic<bool> paused { false };
+	atomic<uint64_t> hiddenTotal { 0 };
 
-	std::mutex queueMutex_;
-	std::deque<std::string> queue_;
-	size_t notListed_ = 0;
+	mutex queueMutex;
+	deque<string> queue;
+	size_t notListed = 0;
 
-	dcapi2::Subscription chat_, pm_, timer_, config_;
-	dcapi2::Command command_;
+	dcapi2::Subscription chat, pm, timer, configChanged;
+	dcapi2::Command command;
 };
 
 } // namespace

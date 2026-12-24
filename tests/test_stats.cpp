@@ -26,6 +26,15 @@
 #include <sstream>
 #include <thread>
 
+using std::getline, std::string, std::stringstream;
+using std::vector;
+using std::make_unique, std::unique_ptr;
+using std::atomic, std::thread;
+using std::sort;
+using std::cerr, std::ifstream, std::ios, std::ofstream;
+namespace chrono = std::chrono;
+namespace this_thread = std::this_thread;
+
 using namespace mock;
 namespace fs = std::filesystem;
 
@@ -35,21 +44,21 @@ namespace {
 const uint64_t kDec2026 = 1797984000ull;
 const uint64_t kDay = 86400;
 
-fs::path P(const std::string& s) { return fs::u8path(s); }
+fs::path P(const string& s) { return fs::u8path(s); }
 
-std::string slurp(const fs::path& p) {
-	std::ifstream in(p, std::ios::binary);
-	std::stringstream ss;
+string slurp(const fs::path& p) {
+	ifstream in(p, ios::binary);
+	stringstream ss;
 	ss << in.rdbuf();
 	return ss.str();
 }
-std::vector<std::string> linesOf(const std::string& text) {
-	std::vector<std::string> out;
-	std::stringstream ss(text);
-	for(std::string l; std::getline(ss, l);) out.push_back(l);
+vector<string> linesOf(const string& text) {
+	vector<string> out;
+	stringstream ss(text);
+	for(string l; getline(ss, l);) out.push_back(l);
 	return out;
 }
-void touch(const fs::path& p, const std::string& text = "x") { std::ofstream(p, std::ios::binary) << text; }
+void touch(const fs::path& p, const string& text = "x") { ofstream(p, ios::binary) << text; }
 
 } // namespace
 
@@ -57,40 +66,40 @@ namespace {
 struct W {
 	Mock m;
 	Hub* hub = nullptr;
-	std::string dir;
+	string dir;
 	explicit W(Options o = options("stats-logger", "stats_logger")) : m(std::move(o)) {
-		std::string error;
-		if(!m.load(error)) { std::cerr << "load failed: " << error << "\n"; std::exit(3); }
+		string error;
+		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		hub = &m.addHub("adc://hub.example.org:411", "Example Hub", "Me");
 	}
 	W(const W&) = delete;
 	void startOk() { const auto st = m.start(); CHECK_EQ(st, DCAPI2_OK); }
-	void set(const std::string& key, const std::string& value) { CHECK_EQ(m.userSetting(key, value), DCAPI2_OK); m.sync(); }
+	void set(const string& key, const string& value) { CHECK_EQ(m.userSetting(key, value), DCAPI2_OK); m.sync(); }
 	void minute(uint64_t utc) { m.emitTimerMinute(utc); m.sync(); }
-	bool said(const std::string& part) { for(const auto& l: m.systemLog) if(l.find(part) != std::string::npos) return true; return false; }
-	std::string lastLocal() { for(auto it = m.sent.rbegin(); it != m.sent.rend(); ++it) if(it->kind == "local") return it->text; return ""; }
-	size_t count(const std::string& kind) { size_t n = 0; for(const auto& s: m.sent) if(s.kind == kind) ++n; return n; }
+	bool said(const string& part) { for(const auto& l: m.systemLog) if(l.find(part) != string::npos) return true; return false; }
+	string lastLocal() { for(auto it = m.sent.rbegin(); it != m.sent.rend(); ++it) if(it->kind == "local") return it->text; return ""; }
+	size_t count(const string& kind) { size_t n = 0; for(const auto& s: m.sent) if(s.kind == kind) ++n; return n; }
 };
 
 // A world with a data folder of its own whose path is known.
 struct Held {
-	std::string dir;
-	std::unique_ptr<W> w;
-	explicit Held(const std::string& tag = "data", bool ui = true, const std::string& suffix = "") {
+	string dir;
+	unique_ptr<W> w;
+	explicit Held(const string& tag = "data", bool ui = true, const string& suffix = "") {
 		auto o = options("stats-logger", "stats_logger", tag);
 		if(!suffix.empty()) { o.dataDir.pop_back(); o.dataDir += "-" + suffix + "/"; fs::remove_all(P(o.dataDir)); fs::create_directories(P(o.dataDir)); }
 		o.ui = ui;
 		dir = o.dataDir;
-		w = std::make_unique<W>(std::move(o));
+		w = make_unique<W>(std::move(o));
 	}
 	Mock& m() { return w->m; }
-	fs::path file(const std::string& name) const { return P(dir) / P(name); }
+	fs::path file(const string& name) const { return P(dir) / P(name); }
 };
 
-std::vector<std::string> csvFiles(const std::string& dir) {
-	std::vector<std::string> names;
+vector<string> csvFiles(const string& dir) {
+	vector<string> names;
 	for(const auto& e: fs::directory_iterator(P(dir))) names.push_back(e.path().filename().u8string());
-	std::sort(names.begin(), names.end());
+	sort(names.begin(), names.end());
 	return names;
 }
 
@@ -98,7 +107,7 @@ std::vector<std::string> csvFiles(const std::string& dir) {
 
 TEST(describe_and_start) {
 	Held h;
-	CHECK_EQ(h.m().describedName, std::string("Stats Logger"));
+	CHECK_EQ(h.m().describedName, string("Stats Logger"));
 	h.w->startOk();
 	CHECK(h.m().subscriptions() >= 2);
 	CHECK_EQ(h.m().commandNames().size(), size_t(1));
@@ -119,9 +128,9 @@ TEST(a_line_is_written_each_minute_to_the_file_of_the_month) {
 	const auto lines = linesOf(text);
 	CHECK_EQ(lines.size(), size_t(3));
 	CHECK_CONTAINS(lines[0], "time_utc,uptime_s,download_bytes_per_s");
-	CHECK_EQ(lines[1], std::string("2026-12-23T01:00:00Z,3725,1234,5678,11,22,3,1,2,4,5,8,99,1099511627776,12345"));
+	CHECK_EQ(lines[1], string("2026-12-23T01:00:00Z,3725,1234,5678,11,22,3,1,2,4,5,8,99,1099511627776,12345"));
 	CHECK_CONTAINS(lines[2], "2026-12-23T01:01:00Z,");
-	for(size_t i = 0; i < lines.size(); ++i) CHECK_EQ(std::count(lines[i].begin(), lines[i].end(), ','), std::ptrdiff_t(14));
+	for(size_t i = 0; i < lines.size(); ++i) CHECK_EQ(std::count(lines[i].begin(), lines[i].end(), ','), ptrdiff_t(14));
 	CHECK_EQ(csvFiles(h.dir).size(), size_t(1));
 	CHECK_NO_MISTAKES(h.m());
 	h.m().stop();
@@ -132,7 +141,7 @@ TEST(the_months_have_their_own_files) {
 	h.w->startOk();
 	h.w->minute(1798761540ull);          // 2026-12-31T23:59:00Z
 	h.w->minute(1798761600ull);          // 2027-01-01T00:00:00Z
-	CHECK(csvFiles(h.dir) == (std::vector<std::string>{ "stats-2026-12.csv", "stats-2027-01.csv" }));
+	CHECK(csvFiles(h.dir) == (vector<string>{ "stats-2026-12.csv", "stats-2027-01.csv" }));
 	CHECK_CONTAINS(slurp(h.file("stats-2027-01.csv")), "time_utc,");
 	CHECK_EQ(linesOf(slurp(h.file("stats-2027-01.csv"))).size(), size_t(2));
 	h.m().stop();
@@ -143,7 +152,7 @@ TEST(a_longer_interval_and_a_clock_put_back) {
 	h.w->startOk();
 	h.w->set("interval", "3");
 	const uint64_t t0 = kDec2026 + 36000;
-	for(int i = 0; i < 7; ++i) h.w->minute(t0 + i * 60);          // lines at 0, 3 and 6
+	for(int i = 0; i < 7; ++i) h.w->minute(t0 + i * 60);           // lines at 0, 3 and 6
 	CHECK_EQ(linesOf(slurp(h.file("stats-2026-12.csv"))).size(), size_t(1 + 3));
 	h.w->minute(t0 + 6 * 60);                                      // the same minute again: nothing
 	CHECK_EQ(linesOf(slurp(h.file("stats-2026-12.csv"))).size(), size_t(1 + 3));
@@ -166,7 +175,7 @@ TEST(it_can_be_switched_off_and_a_bad_clock_writes_nothing) {
 	h.w->minute(946684799);
 	CHECK(csvFiles(h.dir).empty());
 	size_t warnings = 0;
-	for(const auto& l: h.m().systemLog) if(l.find("clock of the host is not set") != std::string::npos) ++warnings;
+	for(const auto& l: h.m().systemLog) if(l.find("clock of the host is not set") != string::npos) ++warnings;
 	CHECK_EQ(warnings, size_t(1));
 	h.w->minute(kDec2026);
 	CHECK_EQ(csvFiles(h.dir).size(), size_t(1));
@@ -188,8 +197,8 @@ TEST(old_months_are_deleted_and_nothing_else) {
 #endif
 	};
 	for(const char* n: decoys) touch(d / n);
-	fs::create_directories(d / "stats-2019-05.csv");                       // a folder with the right name
-	touch(d / "stats-2019-05.csv" / "stats-2019-05.csv");                  // and a file with the right name inside it
+	fs::create_directories(d / "stats-2019-05.csv");                        // a folder with the right name
+	touch(d / "stats-2019-05.csv" / "stats-2019-05.csv");                   // and a file with the right name inside it
 	h.w->startOk();
 	h.w->minute(kDec2026);                                                  // 2026-12-23, keep 12: 2025-12 and older go
 	const auto left = csvFiles(h.dir);
@@ -229,15 +238,15 @@ TEST(retention_runs_once_a_day_and_not_when_it_is_off) {
 TEST(only_so_many_files_go_at_a_time) {
 	Held h;
 	const fs::path d = P(h.dir);
-	for(int y = 2000; y < 2040; ++y) { char n[32]; std::snprintf(n, sizeof(n), "stats-%d-03.csv", y); touch(d / n); }
+	for(int y = 2000; y < 2040; ++y) { char n[32]; snprintf(n, sizeof(n), "stats-%d-03.csv", y); touch(d / n); }
 	h.w->startOk();
 	h.w->minute(kDec2026);
 	size_t old = 0;
 	for(const auto& n: csvFiles(h.dir)) if(n != "stats-2026-12.csv" && n < "stats-2026") ++old;
 	CHECK_EQ(old, size_t(26 - 24));                                 // 2000-2025 are old: 26 files, of which 24 went
 	h.w->minute(kDec2026 + kDay);
-	for(int y = 2000; y <= 2025; ++y) { char n[32]; std::snprintf(n, sizeof(n), "stats-%d-03.csv", y); CHECK(!fs::exists(d / n)); }
-	for(int y = 2026; y < 2040; ++y) { char n[32]; std::snprintf(n, sizeof(n), "stats-%d-03.csv", y); CHECK(fs::exists(d / n)); }
+	for(int y = 2000; y <= 2025; ++y) { char n[32]; snprintf(n, sizeof(n), "stats-%d-03.csv", y); CHECK(!fs::exists(d / n)); }
+	for(int y = 2026; y < 2040; ++y) { char n[32]; snprintf(n, sizeof(n), "stats-%d-03.csv", y); CHECK(fs::exists(d / n)); }
 	h.m().stop();
 }
 
@@ -264,7 +273,7 @@ TEST(a_folder_that_cannot_be_written_is_said_once_and_recovers) {
 	h.w->startOk();
 	for(int i = 0; i < 5; ++i) h.w->minute(kDec2026 + i * 60);
 	size_t warnings = 0;
-	for(const auto& l: h.m().systemLog) if(l.find("cannot write the history") != std::string::npos) ++warnings;
+	for(const auto& l: h.m().systemLog) if(l.find("cannot write the history") != string::npos) ++warnings;
 	CHECK_EQ(warnings, size_t(1));
 	fs::remove(P(h.dir.substr(0, h.dir.size() - 1)));
 	h.w->minute(kDec2026 + 600);
@@ -320,9 +329,9 @@ TEST(sharing_is_only_when_asked_and_only_where_it_was_typed) {
 	CHECK_EQ(h.w->count("chat"), size_t(1));
 	CHECK_EQ(h.m().sent.back().target, h.w->hub->id);
 	CHECK_CONTAINS(h.m().sent.back().text, "Stats: Share 1.00 GiB");
-	CHECK(h.m().sent.back().text.find("total") == std::string::npos);        // the short form: no totals, hubs or queue
-	CHECK(h.m().sent.back().text.find("queue") == std::string::npos);
-	CHECK(h.m().sent.back().text.find("hubs") == std::string::npos);
+	CHECK(h.m().sent.back().text.find("total") == string::npos);        // the short form: no totals, hubs or queue
+	CHECK(h.m().sent.back().text.find("queue") == string::npos);
+	CHECK(h.m().sent.back().text.find("hubs") == string::npos);
 	// in a private chat it goes to that person, not to the hub
 	CHECK(h.m().runCommand("/statslog share", other.id, u.id));
 	CHECK_EQ(h.w->count("pm"), size_t(1));
@@ -343,8 +352,8 @@ TEST(bad_arguments_and_a_hub_that_left) {
 	CHECK_CONTAINS(h.w->lastLocal(), "Usage: /statslog");
 	CHECK(h.m().runCommand("/statslog share now", h.w->hub->id));
 	CHECK_EQ(h.w->count("chat"), size_t(0));
-	CHECK(h.m().runCommand(std::string("/statslog \xFF\xFE"), h.w->hub->id));
-	CHECK(h.m().runCommand("/statslog " + std::string(5000, 'x'), h.w->hub->id));
+	CHECK(h.m().runCommand(string("/statslog \xFF\xFE"), h.w->hub->id));
+	CHECK(h.m().runCommand("/statslog " + string(5000, 'x'), h.w->hub->id));
 	CHECK_EQ(h.w->count("chat"), size_t(0));
 	CHECK(h.m().runCommand("/statslog", 99999));                    // a hub that is gone: the answer goes to the system log
 	CHECK(h.w->said("Stats: Share"));
@@ -364,7 +373,7 @@ TEST(without_permissions_it_says_so_and_carries_on) {
 		w.minute(kDec2026 + 60);
 		CHECK(csvFiles(dir).empty());
 		size_t warnings = 0;
-		for(const auto& l: w.m.systemLog) if(l.find("statistics are not available") != std::string::npos) ++warnings;
+		for(const auto& l: w.m.systemLog) if(l.find("statistics are not available") != string::npos) ++warnings;
 		CHECK_EQ(warnings, size_t(1));
 		w.m.runCommand("/statslog", w.hub->id);
 		CHECK_CONTAINS(w.lastLocal(), "not available");
@@ -400,13 +409,13 @@ TEST(in_the_daemon_it_works_the_same) {
 TEST(commands_and_minutes_at_the_same_time) {
 	Held h;
 	h.w->startOk();
-	std::atomic<bool> stop { false };
-	std::thread ui([&] {
+	atomic<bool> stop { false };
+	thread ui([&] {
 		for(int i = 0; !stop; ++i) {
 			h.m().runCommand(i % 3 ? "/statslog" : "/statslog share", h.w->hub->id);
 			h.m().userSetting("interval", i % 2 ? "1" : "2");
 			h.m().userSetting("keep_months", i % 2 ? "12" : "1");
-			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+			this_thread::sleep_for(chrono::milliseconds(2));
 		}
 	});
 	for(int i = 0; i < 300; ++i) h.m().emitTimerMinute(kDec2026 + i * 60 + (i / 100) * 40 * kDay);
@@ -415,7 +424,7 @@ TEST(commands_and_minutes_at_the_same_time) {
 	ui.join();
 	h.w->m.sync();
 	for(const auto& n: csvFiles(h.dir)) {
-		for(const auto& l: linesOf(slurp(h.file(n)))) CHECK_EQ(std::count(l.begin(), l.end(), ','), std::ptrdiff_t(14));
+		for(const auto& l: linesOf(slurp(h.file(n)))) CHECK_EQ(std::count(l.begin(), l.end(), ','), ptrdiff_t(14));
 	}
 	CHECK_NO_MISTAKES(h.m());
 	h.m().stop();

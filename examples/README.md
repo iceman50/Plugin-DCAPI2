@@ -77,6 +77,13 @@ These are the rules of the guide, applied; they are the part to copy.
 - **Say what is wrong, once.** A refusal (`DCAPI2_E_DENIED`), a limit, or a bad setting is reported in words, and a plugin that cannot do what it was installed for still
   starts.
 
+## How the code is written
+
+- The standard library is brought in by name, at the top of each file, with `using std::string, std::vector;` and the like (in a header, inside the namespace of the project, never in the
+  global one; `using namespace std` is not used). `std::move` and `std::forward` stay qualified, as does a name that the file already uses for something else.
+- Data members have plain names (`api`, `mtx`, `logTab`), not a trailing underscore. Where a member and a local would share a name, the member has the more specific one.
+- Comments say why, in the top comment of a file what it shows of the API, and a line that is worth a comment gets it at its end, in line with its neighbours.
+
 ## What has been checked, and what has not
 
 Built against this repository's `include/dcapi2.h` with MinGW-w64 GCC 13 and MSVC 19.51 (`/W4 /WX /permissive-`, `/MT`) on Windows and GCC 14 on Linux, with warnings as errors. Each plugin was run through a test of its own
