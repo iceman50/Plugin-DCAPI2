@@ -1,8 +1,8 @@
 # Examples
 
-Eight plugins that use DCAPI2 for things a user would want. [`hello`](hello/) is the small one to start from; the other seven each do one useful job and, between them, show
+Nine plugins that use DCAPI2 for things a user would want. [`hello`](hello/) is the small one to start from; the other eight each do one useful job and, between them, show
 every part of the API a plugin author is likely to reach for: observers, interceptors, commands, menus, log tabs, notifications and sounds, settings, timers, the queue,
-the network tap, and HTTP.
+the network tap, HTTP, and a thread of the plugin's own for work that waits on another program.
 
 Every plugin has a header comment that says what it shows of the API and why it is written the way it is. Read the one for the part you need.
 
@@ -16,6 +16,7 @@ Every plugin has a header comment that says what it shows of the API and why it 
 | [`stats-logger`](stats-logger/) | Appends a line of the client's numbers to a CSV file once a minute (one file a month, old months deleted). `/statslog` shows the numbers to you; `/statslog share` sends them to the chat, only when you ask. | `core_stats`, timers that carry the time, the plugin's own data folder, `chat_local` against `chat_send`. Works without a window, in `noxdcppd`. | `core.stats`, `chat.write` |
 | [`release-watcher`](release-watcher/) | Looks at the releases of up to five GitHub repositories and tells you when there is a new one. `/releases check\|status`. | `http_get` (HTTPS, GET only, hosts listed in the manifest), reading JSON that came from outside with limits, remembering what was seen across restarts, a polite use of someone else's rate limit. | `http`, `ui.view`, `ui.notify` |
 | [`wire-tap`](wire-tap/) | Shows the protocol lines your client sends and receives, in a tab. Off until you start it; stops by itself. `/wiretap on\|off\|status`. | The network tap: one observer for each kind of line, the host cutting lines before they are queued, redaction by the host, rate limits, and how to be careful with something this revealing. | `net.tap`, `ui.view`, `ui.menu` |
+| [`now-playing`](now-playing/) | Tells the chat what you are listening to, on Windows and Linux: `/np` (to the chat you typed it in), `/np me` (to you first), `/np auto` (every new track in a hub, off until you turn it on), `/np private`, `/np history\|stats\|players\|status\|source`. Reads Winamp and the windows of foobar2000, VLC, MPC, mpv, PotPlayer and Spotify (Windows), MPRIS players (Linux), VLC's web interface, MPD, a text file, and the "listening now" of ListenBrainz and Last.fm. The line is a template you write, with a progress bar. | A thread of the plugin's own for everything that waits (the host's threads are never held), a hand-written D-Bus client, `http_get` for two services, `DCAPI2_EV_TIMER_SECOND` as the plugin's clock, commands and three kinds of menu, values the plugin keeps itself, and what to do with text from a stranger's file tags before it goes to a chat. | `chat.write`, `hub.read`, `ui.menu`, `ui.view`, `ui.notify`, `http` |
 
 Some choices worth knowing about:
 
@@ -25,6 +26,12 @@ Some choices worth knowing about:
   shown, because that is what the tool is for. Nothing is written to a file, and a setting cannot turn capture on: only the menu item or `/wiretap on` does.
 - **Release Watcher** reads public data and sends nothing of yours: no token, no cookie. The first time it sees a repository it only remembers the latest release.
 - **Stats Logger and Download Butler** write only to their own data folder and the queue, and only what the setting says. The butler never removes a download.
+- **Now Playing shares nothing by itself.** `/np` is a command you type; the announcement of each new track is off in every hub until you turn it on in that hub (`/np auto on` or
+  the hub's menu), waits until a track has stayed on for a few seconds, and keeps a minimum gap and a cap per hour. Browsers are left out by default, because what a tab plays is not
+  what you chose to listen to. Whatever a track says (tags are written by strangers) is cleaned, made one line, cut short, and given an `NP: ` in front when it would otherwise look
+  like a command of the hub. The passwords of VLC and MPD go to `127.0.0.1` only. It does not ask to read chat, or for `net.tap.credentials`.
+- **Now Playing talks to other programs from its own thread**, because a player that does not answer must not hold one of the host's threads. That thread, the sockets to VLC and
+  MPD, and the session bus of Linux are the plugin's own business; the capabilities are consent for what the host does, not a fence round the process. The manifest's description says what it reads and where it connects.
 
 ## Build, pack, install
 
@@ -35,7 +42,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target dcext2_all
 ```
 
-`dcext2_all` builds all eight; `--target <name>_dcext2` builds one (for example `wire_tap_dcext2`). The packages are `build/examples/<folder>/<name>.dcext2`. Install one with
+`dcext2_all` builds all nine; `--target <name>_dcext2` builds one (for example `wire_tap_dcext2`). The packages are `build/examples/<folder>/<name>.dcext2`. Install one with
 **File > Plugins > Add**; NoxDC++ shows what it asks for first. Use a test profile, as the [README](../README.md#quick-start) says.
 
 Add `-DDCAPI2_WERROR=ON` to build with warnings as errors, as the examples were built.
@@ -80,6 +87,12 @@ capability a manifest lists is one the plugin's calls were checked against, and 
 
 - **They have not been run in NoxDC++ itself.** The stand-in follows the header and the guide, and the way the host behaves was read from its source, but only the program
   can say that the two agree. Install them in a test profile first.
+- **Now Playing has been checked less against the real thing than the others, because its other half is other programs.** The sources were run against stand-ins: a fake MPRIS
+  player on a private D-Bus daemon (the D-Bus client was also fuzzed with six million damaged messages under sanitizers), fake VLC and MPD servers on a local port, a pretend
+  Winamp and pretend player windows (`tests/fake_winplayer.cpp`, Windows), and files. The title formats of foobar2000, VLC, MPC-HC, mpv, PotPlayer and Spotify (the `windows`
+  source) come from how those programs are known to name their windows, not from running them; where yours differs, the `title_rules` setting takes a rule of your own.
+  VLC's web interface and MPD have not been talked to by a real VLC or MPD, ListenBrainz and Last.fm not at all (a test answers for them), and real Winamp was not available.
+  On Linux the plugin needs the user's session bus (`DBUS_SESSION_BUS_ADDRESS`, else `/run/user/<uid>/bus`); without one it finds no MPRIS players and `/np status` says there is no bus.
 - Clang and arm64 have not been tried. The tests ran against the MSVC-built libraries on Windows (x64) and against the GCC-built ones on Linux (x64).
 - One test (`who_is_online` of Buddy Alert) failed once in a single run on Linux and has not failed since, in over a thousand reruns; the cause was not found.
 - These files exist only here: [`tools/sync-from-nox.py`](../tools/sync-from-nox.py) does not copy or touch them.

@@ -1,6 +1,6 @@
 # Tests
 
-The tests of the [examples](../examples/): one suite per plugin, a suite for the helpers they share, and the stand-in for NoxDC++ they run against.
+The tests of the [examples](../examples/): one suite per plugin, a suite for the helpers they share, pretend players for Now Playing, and the stand-in for NoxDC++ they run against.
 
 ```text
 cmake -S . -B build -DDCAPI2_BUILD_TESTS=ON
@@ -13,7 +13,9 @@ ctest --test-dir build --output-on-failure          # add -C Release with a Visu
 
 | Test | What it runs |
 | --- | --- |
-| `hello`, `buddy`, `highlighter`, `filter`, `butler`, `stats`, `releases`, `wiretap` | The real library of that example, loaded and driven through the stand-in: describe, start, events, commands, menus, settings, stop. |
+| `hello`, `buddy`, `highlighter`, `filter`, `butler`, `stats`, `releases`, `wiretap`, `nowplaying` | The real library of that example, loaded and driven through the stand-in: describe, start, events, commands, menus, settings, stop. |
+| `nowplaying_units` | The parts of Now Playing without the host: templates, title rules, the wire format of D-Bus (with messages captured from a real `dbus-daemon`, and a fuzz of damaged ones), the VLC, MPD, ListenBrainz and Last.fm parsers, the sockets (against `FakeServer`, which listens on a local port), the poller thread and its timing. On Windows it also runs the `windows` and `winamp` sources against `fake_winplayer.exe`. |
+| `nowplaying_mpris`, `nowplaying_mpris_plugin` | Linux, only if `dbus-run-session`, `dbus-send` and `python3` exist. `run_mpris_test.sh` starts a private session bus and two pretend players (`fake_mpris.py`: one named like a player, one like a browser tab), then runs the D-Bus client (`nowplaying_units`) or the whole plugin (`test_nowplaying`) against them. Nothing on your own session bus is touched. |
 | `util`, `util_no_from_chars` | `examples/common/` on its own (text, searching, time, JSON), the second time with the fallback that does not use `std::from_chars` for numbers. |
 
 A suite is `test_<name>.cpp` and takes two arguments: this repository and the folder with the built library (CMake passes both). `ctest -R buddy` runs one; running the program
@@ -48,4 +50,6 @@ dispatcher (`sync`), and checks what the plugin did (`sent`, `notices`, `logLine
 - The size guard of Wire Tap for large network events cannot be reached through the stand-in, and the comma-decimal-locale branch of the `strtod` fallback in `mini_json.hpp` has never run.
 - The sanitizer runs behind the claims in [examples/README.md](../examples/README.md#what-has-been-checked-and-what-has-not) (AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer on Linux) were made by
   compiling these same sources with the sanitizer flags; there is no CMake option for it. A sanitizer build needs the examples built the same way, and without the static C++ runtime.
+- **Now Playing's other half is other programs.** Its sources were tried against stand-ins (a fake MPRIS player on a private bus, fake VLC and MPD servers, pretend player windows and a pretend Winamp
+  on Windows), never a real VLC, MPD, Winamp, ListenBrainz or Last.fm. The window titles of real players are written down from convention. The fake players only say what the plugin expects to hear.
 - The tests build with GCC (MinGW-w64 13, GCC 14) and MSVC 19.51 (`/W4 /WX /permissive-`). Clang has not been tried.

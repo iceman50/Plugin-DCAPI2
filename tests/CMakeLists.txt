@@ -56,6 +56,52 @@ dcapi2_plugin_test(butler      download_butler)
 dcapi2_plugin_test(stats       stats_logger)
 dcapi2_plugin_test(releases    release_watcher)
 dcapi2_plugin_test(wiretap     wire_tap)
+dcapi2_plugin_test(nowplaying  now_playing)
+
+# Now Playing: its test talks to servers on this computer through the plugin's own socket code (examples/now-playing/np_net.hpp).
+target_include_directories(test_nowplaying PRIVATE "${PROJECT_SOURCE_DIR}/examples/now-playing" "${PROJECT_SOURCE_DIR}/examples/common")
+if(WIN32 AND NOT MSVC)
+    target_link_libraries(test_nowplaying PRIVATE ws2_32)
+endif()
+
+# The parts of Now Playing that have no host to talk to: templates, patterns, the D-Bus encoder and reader, the parsers, the sockets
+# and the thread that asks the players. Without arguments it runs everything that needs nothing from outside.
+add_executable(nowplaying_units nowplaying_units.cpp)
+target_include_directories(nowplaying_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/now-playing" "${PROJECT_SOURCE_DIR}/examples/common" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(nowplaying_units PRIVATE cxx_std_17)
+target_link_libraries(nowplaying_units PRIVATE Threads::Threads)
+if(WIN32 AND NOT MSVC)
+    target_link_libraries(nowplaying_units PRIVATE ws2_32)
+endif()
+dcapi2_test_flags(nowplaying_units)
+if(WIN32)
+    # On Windows the sources read windows and Winamp's IPC messages: fake_winplayer is a window with a class and a title (and, if asked,
+    # Winamp's answers), which the test copies to the name of the program it stands for.
+    add_executable(fake_winplayer fake_winplayer.cpp)
+    dcapi2_test_flags(fake_winplayer)
+    add_dependencies(nowplaying_units fake_winplayer)
+    add_test(NAME nowplaying_units COMMAND nowplaying_units "$<TARGET_FILE:fake_winplayer>")
+else()
+    add_test(NAME nowplaying_units COMMAND nowplaying_units)
+endif()
+
+# On Linux the same program is run against a pretend MPRIS player on a private session bus (run_mpris_test.sh starts both), so that
+# the D-Bus code talks to a real dbus-daemon. Registered only where the tools for it are.
+if(UNIX AND NOT APPLE)
+    find_program(DCAPI2_DBUS_RUN_SESSION dbus-run-session)
+    find_program(DCAPI2_DBUS_SEND dbus-send)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(DCAPI2_DBUS_RUN_SESSION AND DCAPI2_DBUS_SEND AND Python3_FOUND)
+        add_test(NAME nowplaying_mpris COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/run_mpris_test.sh" "${CMAKE_CURRENT_SOURCE_DIR}/fake_mpris.py"
+            "$<TARGET_FILE:nowplaying_units>")
+        # And the plugin itself, loaded by the mock host, with those players as its source.
+        add_test(NAME nowplaying_mpris_plugin COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/run_mpris_test.sh" "${CMAKE_CURRENT_SOURCE_DIR}/fake_mpris.py"
+            "$<TARGET_FILE:test_nowplaying>" "${PROJECT_SOURCE_DIR}" "$<TARGET_FILE_DIR:now_playing>")
+        set_tests_properties(nowplaying_mpris nowplaying_mpris_plugin PROPERTIES TIMEOUT 300)
+    else()
+        message(STATUS "Now Playing: the MPRIS test is not registered (it needs dbus-run-session, dbus-send and python3)")
+    endif()
+endif()
 
 # The helpers the examples share (text, searching, JSON), tested on their own: once as they are, once with the fallback that
 # does not use std::from_chars for numbers (what a library without floating-point from_chars gets).

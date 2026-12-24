@@ -3,7 +3,7 @@
 The plugin API of NoxDC++ (**DCAPI2**), with example plugins to start from.
 
 NoxDC++ is a client for the Direct Connect and Advanced Direct Connect networks, based on DC++. This repository is the SDK for its plugins and a place to build them in:
-the API header, optional C++ helpers, a small example plugin and seven useful ones, the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
+the API header, optional C++ helpers, a small example plugin and eight useful ones, the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
 
 A plugin is a shared library (a DLL on Windows, a `.so` on Linux) plus a small manifest, packed into one `.dcext2` file. NoxDC++ shows the user what a plugin is and
 what it asks for before it installs anything. The API is plain C with an optional C++17 layer, so a plugin can be written in C or C++ and built with MSVC, MinGW-w64,
@@ -22,8 +22,8 @@ where each part of the old interface went.
 | `include/dcapi2.h` | The API: C99 and C++, no dependencies beyond `<stddef.h>` and `<stdint.h>`. The reference of every call is in its comments. |
 | `include/dcapi2.hpp` | Optional C++17 helpers: the three exports from a class, RAII subscriptions, commands, menu items and log tabs, `std::function` callbacks, `std::string_view`. |
 | `examples/hello/` | A complete small plugin: a command, an observer, settings, menu items, a log tab and a notification. `hello.cpp`, `info.xml` (the manifest) and a `CMakeLists.txt` that also packs it. |
-| `examples/` (the rest) | Seven plugins that each do one useful job: Buddy Alert, Chat Highlighter, Chat Filter, Download Butler, Stats Logger, Release Watcher and Wire Tap. [examples/README.md](examples/README.md) says what each does and shows, and what has and has not been checked. |
-| `examples/common/` | Helpers the seven share: text from strangers (`plugin_util.hpp`), settings snapshots and notifications (`plugin_support.hpp`), a strict JSON reader (`mini_json.hpp`). |
+| `examples/` (the rest) | Eight plugins that each do one useful job: Buddy Alert, Chat Highlighter, Chat Filter, Download Butler, Stats Logger, Release Watcher, Wire Tap and Now Playing. [examples/README.md](examples/README.md) says what each does and shows, and what has and has not been checked. |
+| `examples/common/` | Helpers they share: text from strangers (`plugin_util.hpp`), settings snapshots and notifications (`plugin_support.hpp`), a strict JSON reader (`mini_json.hpp`). |
 | `cmake/` | `dcapi2_plugin.cmake` (`dcapi2_add_plugin`: the library, its flags and the `.dcext2` target) and `dcapi2_exports.map` (only the three entry points leave a Linux library). |
 | `tools/dcext2-pack.py` | Builds a `.dcext2` from a manifest and the libraries, checking what the program checks at install. `--check` validates a manifest without packing anything. |
 | `tests/` | The tests of the examples: a stand-in for NoxDC++ that loads each plugin's real library, one suite per plugin, and a suite for the shared helpers. `-DDCAPI2_BUILD_TESTS=ON`, then `ctest` ([tests/README.md](tests/README.md)). |
@@ -59,7 +59,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target dcext2
 ```
 
-`build/examples/hello/hello.dcext2` is the package. `--target dcext2_all` builds the packages of all eight examples instead (`build/examples/<folder>/<name>.dcext2`). (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
+`build/examples/hello/hello.dcext2` is the package. `--target dcext2_all` builds the packages of all nine examples instead (`build/examples/<folder>/<name>.dcext2`). (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
 take the configuration from `CMAKE_BUILD_TYPE` and ignore `--config`.)
 
 Install it in NoxDC++ with **File > Plugins > Add**, or open the file (on Windows, with the program registered for `.dcext2` on the Advanced settings page,
@@ -95,9 +95,9 @@ arm64) that uses the platform's normal C calling convention, which every compile
 
 | Compiler | Tried |
 | --- | --- |
-| MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. `hello` builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs `hello`. The seven other examples also build at `/W4 /WX /permissive-` (with `/MT` only) and pass their tests on a stand-in for the host ([what has been checked](examples/README.md#what-has-been-checked-and-what-has-not)). |
-| MinGW-w64 GCC 13 | Yes. This is the compiler the program itself is built with. The seven other examples are built with it, too. |
-| GCC 14 on Linux | Yes, `hello` and the seven others. |
+| MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. `hello` builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs `hello`. The eight other examples also build at `/W4 /WX /permissive-` (with `/MT` only) and pass their tests on a stand-in for the host ([what has been checked](examples/README.md#what-has-been-checked-and-what-has-not)). |
+| MinGW-w64 GCC 13 | Yes. This is the compiler the program itself is built with. The eight other examples are built with it, too. |
+| GCC 14 on Linux | Yes, `hello` and the eight others. |
 | Clang (clang-cl, LLVM MinGW, Linux) | No. It follows the same ABI, so it should work; build the example with it first. |
 
 Only x64 has been run so far. The format accepts arm64 libraries, but none has been tried.
@@ -219,7 +219,7 @@ python tools/sync-from-nox.py --check      # what differs; changes nothing
 python tools/sync-from-nox.py              # copy what differs
 ```
 
-The seven examples after `hello`, `examples/common/`, `cmake/` and `tests/` exist only in this repository: the tool does not know them. The tool looks for the NoxDC++ source in `../NoxDCPlusPlus-Source`; `--nox <folder>` names another. A file that has changes here that git has not committed is kept as it is
+The eight examples after `hello`, `examples/common/`, `cmake/` and `tests/` exist only in this repository: the tool does not know them. The tool looks for the NoxDC++ source in `../NoxDCPlusPlus-Source`; `--nox <folder>` names another. A file that has changes here that git has not committed is kept as it is
 (commit or discard the change, or use `--force`), so an edit made in this folder is never lost silently. `README.md`, `LICENSE`, `CMakeLists.txt` and the other files that
 exist only here are never touched.
 

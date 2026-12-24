@@ -21,7 +21,7 @@ project(plugin_dcapi2 LANGUAGES CXX)
 add_subdirectory(examples/hello)
 
 # The others share cmake/dcapi2_plugin.cmake and the helpers in examples/common.
-foreach(example IN ITEMS buddy-alert chat-highlighter chat-filter download-butler stats-logger release-watcher wire-tap)
+foreach(example IN ITEMS buddy-alert chat-highlighter chat-filter download-butler stats-logger release-watcher wire-tap now-playing)
     add_subdirectory(examples/${example})
 endforeach()
 
