@@ -42,7 +42,7 @@ namespace mock {
 using std::string;
 using std::map, std::set, std::vector;
 using std::unique_ptr;
-using std::mutex, std::thread;
+using std::atomic, std::mutex, std::thread;
 using std::function;
 
 struct Hub {
@@ -62,6 +62,14 @@ struct QueueItem {
 	uint64_t size = 0, downloaded = 0;
 	int32_t priority = 3;
 	uint32_t sources = 1, flags = 0;
+};
+struct Peer {
+	dcapi2_id id = 0, user = 0;              // user: 0 until the other side has said who it is
+	string ip = "203.0.113.5";
+	uint32_t port = 412, flags = 0;          // flags: DCAPI2_NETF_TLS
+	int32_t protocol = DCAPI2_PROTO_ADC;
+	bool privateTransfer = false;            // a Private Send connection: no raw lines on it
+	bool refuseCommands = false;             // the state of the connection allows no ADC command now (peer_send answers E_STATE)
 };
 struct NetMsg {
 	int32_t event = DCAPI2_EV_NET_HUB_IN, channel = DCAPI2_NET_HUB, protocol = DCAPI2_PROTO_ADC;
@@ -88,6 +96,8 @@ struct Options {
 	bool grantAll = true;              // grant every capability the manifest lists
 	set<string> deny;                  // capability names the user refuses
 	bool ui = true;                    // false: the daemon
+	bool win32 = false;                // the interface offers dcapi2.ui.win32 (the Windows build of the program)
+	set<string> runningPlugins;        // UUIDs of other plugins that plugin_running says are running
 	string dataDir, installDir;
 };
 
@@ -106,7 +116,7 @@ public:
 	void stop();
 	enum State { Stopped, Starting, Running, Stopping };
 	bool running() const { return state == Running; }
-	State state = Stopped;
+	atomic<State> state { Stopped };              // read by every thread of the plugin, written by start() and stop()
 	uint64_t grantedCaps = 0, declaredCaps = 0;
 	void sync();                                   // wait until the dispatcher has nothing to do
 	uint64_t granted() const { return grantedCaps; }
@@ -121,6 +131,10 @@ public:
 	void removeUser(dcapi2_id user);
 	QueueItem& addQueueItem(const QueueItem& item);
 	void removeQueueItem(const string& target);
+	Peer& addPeer(dcapi2_id user, int32_t protocol = DCAPI2_PROTO_ADC);
+	void identifyPeer(dcapi2_id peer, dcapi2_id user);        // the other side of a connection has said who it is
+	const Peer* peer(dcapi2_id id) const;
+	void setHubFlags(dcapi2_id hub, uint32_t flags);
 	Stats stats;
 	string downloadDir = "C:/Downloads/";
 	const Hub* hub(dcapi2_id id) const;
@@ -152,7 +166,9 @@ public:
 	vector<string> commandNames() const;
 
 	// ---- what the plugin did
-	vector<Sent> sent;                         // chat_send, pm_send, chat_local, hub_send_raw
+	vector<Sent> sent;                         // chat_send, pm_send, chat_local, hub_send_raw, hub_emulate, hub_connect, hub_close,
+	                                           // peer_send ("peer"), peer_close ("peerclose", text "graceless" or ""), udp_send ("udp", "ip port data")
+	vector<Sent> sentOf(const string& kind) const;
 	vector<Notice> notices;
 	vector<string> sounds;
 	vector<string> systemLog;                  // host->log
@@ -186,6 +202,12 @@ public:
 
 	// The call limits of the real host, switched off for a test that wants to see what the plugin does without them.
 	bool enforceNotifyLimit = true;
+
+	// dcapi2.ui.win32: what main_window answers (not a real window: a plugin must check it before it uses it), and what became of
+	// the calls post() was given (run on the UI thread while the plugin ran, or dropped because it had stopped).
+	void* fakeMainWindow = reinterpret_cast<void*>(static_cast<uintptr_t>(0x5e17));
+	atomic<size_t> postedRuns { 0 }, postedDropped { 0 };
+	void drainUi();                                                       // wait until the UI thread has run what was posted to it
 
 	// ---- the table (public so static C functions can reach the state)
 	struct Impl;

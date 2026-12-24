@@ -127,6 +127,122 @@ string lowered(string s) {
 	return s;
 }
 
+// validPluginUuid: "{8-4-4-4-12}" in hex digits, either case.
+bool validUuid(const string& s) {
+	if(s.size() != 38 || s.front() != '{' || s.back() != '}') return false;
+	for(size_t i = 1; i < 37; ++i) {
+		const char c = s[i];
+		if(i == 9 || i == 14 || i == 19 || i == 24) { if(c != '-') return false; continue; }
+		if(!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+	}
+	return true;
+}
+
+// The addresses udp_send takes (Util::isSafePeerEndpoint without a hub: public addresses only). A small parser of the two forms
+// inet_pton reads, so that the mock needs no socket library.
+bool parseIp4(const string& s, uint8_t out[4]) {
+	size_t i = 0;
+	for(int part = 0; part < 4; ++part) {
+		if(part > 0) { if(i >= s.size() || s[i] != '.') return false; ++i; }
+		const size_t from = i;
+		unsigned value = 0;
+		while(i < s.size() && s[i] >= '0' && s[i] <= '9' && i - from < 3) value = value * 10 + static_cast<unsigned>(s[i++] - '0');
+		if(i == from || value > 255 || (i - from > 1 && s[from] == '0')) return false;
+		out[part] = static_cast<uint8_t>(value);
+	}
+	return i == s.size();
+}
+bool parseIp6(const string& s, uint8_t out[16]) {
+	uint16_t head[8] = {}, tail[8] = {};
+	size_t heads = 0, tails = 0, i = 0;
+	bool gap = false;
+	if(s.compare(0, 2, "::") == 0) { gap = true; i = 2; }
+	while(i < s.size()) {
+		if(heads + tails >= 8) return false;
+		// An IPv4 address as the last 32 bits.
+		const size_t dot = s.find('.', i);
+		if(dot != string::npos && s.find(':', i) == string::npos) {
+			uint8_t v4[4];
+			if(!parseIp4(s.substr(i), v4) || heads + tails > 6) return false;
+			uint16_t* group = gap ? tail : head;
+			size_t& count = gap ? tails : heads;
+			group[count++] = static_cast<uint16_t>(v4[0] << 8 | v4[1]);
+			group[count++] = static_cast<uint16_t>(v4[2] << 8 | v4[3]);
+			i = s.size();
+			break;
+		}
+		unsigned value = 0;
+		size_t digits = 0;
+		while(i < s.size() && digits < 4 && isxdigit(static_cast<unsigned char>(s[i]))) {
+			const char c = static_cast<char>(tolower(static_cast<unsigned char>(s[i++])));
+			value = value * 16 + static_cast<unsigned>(c <= '9' ? c - '0' : c - 'a' + 10);
+			++digits;
+		}
+		if(!digits) return false;
+		(gap ? tail[tails++] : head[heads++]) = static_cast<uint16_t>(value);
+		if(i == s.size()) break;
+		if(s[i] != ':') return false;
+		++i;
+		if(i < s.size() && s[i] == ':') {
+			if(gap) return false;
+			gap = true;
+			++i;
+		} else if(i == s.size()) {
+			return false;
+		}
+	}
+	if(gap ? heads + tails > 7 : heads != 8) return false;
+	uint16_t groups[8] = {};
+	for(size_t k = 0; k < heads; ++k) groups[k] = head[k];
+	for(size_t k = 0; k < tails; ++k) groups[8 - tails + k] = tail[k];
+	for(size_t k = 0; k < 8; ++k) { out[2 * k] = static_cast<uint8_t>(groups[k] >> 8); out[2 * k + 1] = static_cast<uint8_t>(groups[k] & 0xFF); }
+	return true;
+}
+bool publicAddress(const string& ip) {
+	uint8_t a[16];
+	if(parseIp4(ip, a)) {
+		const uint32_t v = uint32_t(a[0]) << 24 | uint32_t(a[1]) << 16 | uint32_t(a[2]) << 8 | a[3];
+		if(v == 0 || v == 0xFFFFFFFFu || (v & 0xF0000000u) == 0xE0000000u || (v & 0xF0000000u) == 0xF0000000u) return false;
+		if((v & 0xFF000000u) == 0x7F000000u || (v & 0xFFFF0000u) == 0xA9FE0000u) return false;        // loopback, link-local
+		if((v & 0xFF000000u) == 0x0A000000u || (v & 0xFFF00000u) == 0xAC100000u || (v & 0xFFFF0000u) == 0xC0A80000u) return false;
+		return true;
+	}
+	if(parseIp6(ip, a)) {
+		bool zero = true;
+		for(int k = 0; k < 16; ++k) if(a[k]) zero = false;
+		if(zero) return false;                                                      // unspecified
+		if(a[0] == 0xFF) return false;                                              // multicast
+		bool firstTenZero = true;
+		for(int k = 0; k < 10; ++k) if(a[k]) firstTenZero = false;
+		if(firstTenZero && ((a[10] == 0xFF && a[11] == 0xFF) || (a[10] == 0 && a[11] == 0))) return false;     // v4-mapped, v4-compatible, ::1
+		if(a[0] == 0xFE && (a[1] & 0xC0) == 0x80) return false;                    // link-local
+		if((a[0] & 0xFE) == 0xFC) return false;                                     // unique local
+		return true;
+	}
+	return false;
+}
+
+// Chat as a hub sends it, for what an emulated line shows to observers.
+string adcUnescape(const string& s) {
+	string out;
+	for(size_t i = 0; i < s.size(); ++i) {
+		if(s[i] == '\\' && i + 1 < s.size()) {
+			const char n = s[++i];
+			out += n == 's' ? ' ' : n == 'n' ? '\n' : n;
+		} else {
+			out += s[i];
+		}
+	}
+	return out;
+}
+string nmdcUnescape(string s) {
+	const pair<const char*, const char*> table[] = { { "&#36;", "$" }, { "&#124;", "|" }, { "&amp;", "&" } };
+	for(const auto& t: table) {
+		for(size_t pos = 0; (pos = s.find(t.first, pos)) != string::npos; ) { s.replace(pos, strlen(t.first), t.second); pos += strlen(t.second); }
+	}
+	return s;
+}
+
 // The credentials the host removes from what a plugin without net.tap.credentials may see.
 bool redactNetLine(bool nmdc, const char* data, size_t length, string& out) {
 	if(nmdc) {
@@ -239,6 +355,23 @@ struct Sub {
 	atomic<bool> removed { false };
 	atomic<int> running { 0 };
 };
+
+// As in the host: a call is counted first and `removed` looked at after, so an unsubscribe that has begun either sees the call
+// (and waits for it) or the call sees the unsubscribe (and does not run).
+bool enterSub(Sub& s) {
+	++s.running;
+	if(!s.removed) return true;
+	--s.running;
+	return false;
+}
+// The interceptor this thread is inside (the host lets an interceptor unsubscribe itself without waiting for itself).
+thread_local const Sub* insideIntercept = nullptr;
+struct InterceptScope {
+	explicit InterceptScope(Sub& s) : sub(s), previous(insideIntercept) { insideIntercept = &s; }
+	~InterceptScope() { insideIntercept = previous; --sub.running; }
+	Sub& sub;
+	const Sub* previous;
+};
 struct CommandRec { dcapi2_id id; string name, help; dcapi2_command_fn fn; void* user; };
 struct MenuRec { dcapi2_id id; int32_t menu; string label; dcapi2_menu_fn fn; void* user; };
 struct PendingHttp { HttpCall call; bool done = false; };
@@ -272,8 +405,13 @@ struct Mock::Impl {
 	map<dcapi2_id, Hub> hubs;
 	map<dcapi2_id, User> users;
 	map<string, QueueItem> queue;
+	map<dcapi2_id, Peer> peers;
 	vector<PendingHttp> https;
 	bool uiReady = false;
+	// dcapi2.ui.win32 post(): a call runs only while the plugin runs, and a stop waits for one that has begun (as the host's
+	// session counts calls in flight).
+	atomic<bool> accepting { false };
+	atomic<int> inflight { 0 };
 	uint32_t uiFlags = 0;
 	Window sendRate, queueRate, hubRate, notifyRate, viewRate, logRate;
 
@@ -311,7 +449,7 @@ struct Mock::Impl {
 
 	// enter(): the state and the capability, as the host checks them.
 	dcapi2_status enter(uint64_t cap, bool allowStarting = true) {
-		const auto st = m.state;
+		const Mock::State st = m.state;
 		if(st != Mock::Running && !(allowStarting && st == Mock::Starting)) return DCAPI2_E_STATE;
 		if(!granted(cap)) return DCAPI2_E_DENIED;
 		return DCAPI2_OK;
@@ -426,8 +564,7 @@ struct Mock::Impl {
 		}
 		for(const auto& s: targets) {
 			post([this, s, call] {
-				if(s->removed || m.state != Mock::Running) return;
-				++s->running;
+				if(m.state != Mock::Running || !enterSub(*s)) return;
 				call(*s);
 				--s->running;
 			});
@@ -596,6 +733,7 @@ void h_log(dcapi2_session* s, int32_t, dcapi2_str text) {
 }
 
 extern const dcapi2_ui uiTable;
+extern const dcapi2_ui_win32 win32Table;
 
 const void* h_extension(dcapi2_session* s, const char* name, uint32_t minVersion) {
 	auto& I = impl(s);
@@ -606,14 +744,25 @@ const void* h_extension(dcapi2_session* s, const char* name, uint32_t minVersion
 		if((I.m.grantedCaps & (DCAPI2_CAP_UI_MENU | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_NOTIFY)) == 0) return nullptr;
 		return &uiTable;
 	}
+	if(wanted == DCAPI2_EXT_UI_WIN32) {
+		if(!I.opt.ui || !I.opt.win32 || minVersion > 1 || !I.granted(DCAPI2_CAP_UI_NATIVE)) return nullptr;
+		return &win32Table;
+	}
 	return nullptr;
 }
 
-dcapi2_status h_plugin_running(dcapi2_session* s, dcapi2_str, int32_t* running) {
+dcapi2_status h_plugin_running(dcapi2_session* s, dcapi2_str uuid, int32_t* running) {
 	auto& I = impl(s);
-	if(auto st = I.enter(0)) return st;
-	if(!running) return DCAPI2_E_ARG;
-	*running = 0;
+	if(auto st = I.enter(0)) return I.note("plugin_running", st);
+	string text;
+	if(!running) return I.note("plugin_running", DCAPI2_E_ARG);
+	if(auto st = I.readStr(uuid, 64, text)) return I.note("plugin_running", st);
+	if(!validUuid(text)) return I.note("plugin_running", DCAPI2_E_ARG);
+	const string canonical = lowered(text);
+	if(canonical == lowered(I.m.manifestUuid)) { *running = I.m.state == Mock::Running ? 1 : 0; return DCAPI2_OK; }
+	bool found = false;
+	for(const auto& other: I.opt.runningPlugins) if(lowered(other) == canonical) found = true;
+	*running = found ? 1 : 0;
 	return DCAPI2_OK;
 }
 
@@ -649,9 +798,9 @@ dcapi2_status subscribe(dcapi2_session* s, int32_t event, bool interceptor, cons
 	if(replay) {
 		const uint32_t flags = I.uiFlags;
 		I.post([sub, &I, flags] {
-			if(sub->removed) return;
+			if(!enterSub(*sub)) return;
 			dcapi2_ui_event ev {}; ev.size = sizeof(ev); ev.flags = flags;
-			++sub->running; sub->observer(I.session(), sub->user, DCAPI2_EV_UI_READY, &ev); --sub->running;
+			sub->observer(I.session(), sub->user, DCAPI2_EV_UI_READY, &ev); --sub->running;
 		});
 	}
 	*out = sub->id;
@@ -675,6 +824,11 @@ dcapi2_status h_unsubscribe(dcapi2_session* s, dcapi2_id id) {
 		I.subs.erase(it);
 	}
 	found->removed = true;
+	// As in the host: do not return while the callback runs on another thread (the plugin frees what it uses once this returns).
+	// An observer may unsubscribe from the dispatcher thread, and an interceptor itself, without waiting for its own call.
+	const bool own = found->interceptor ? insideIntercept == found.get() : this_thread::get_id() == I.dispatcher.get_id();
+	const auto until = chrono::steady_clock::now() + chrono::seconds(5);
+	while(found->running.load() > (own ? 1 : 0) && chrono::steady_clock::now() < until) this_thread::sleep_for(chrono::milliseconds(1));
 	return DCAPI2_OK;
 }
 
@@ -859,7 +1013,53 @@ dcapi2_status h_hub_send_raw(dcapi2_session* s, dcapi2_id id, dcapi2_bytes line)
 	I.m.sent.push_back({ "raw", id, data, 0, 0 });
 	return DCAPI2_OK;
 }
-dcapi2_status h_hub_emulate(dcapi2_session* s, dcapi2_id, dcapi2_bytes) { return impl(s).note("hub_emulate", DCAPI2_E_UNSUPPORTED); }
+// As the host: the line is handled "on the hub's thread soon after"; observers see what comes of it (here: a chat line), and
+// interceptors are not asked about it.
+void deliverChatObservers(Mock::Impl& I, int32_t event, dcapi2_id hub, dcapi2_id user, const string& nick, const string& text);
+dcapi2_status h_hub_emulate(dcapi2_session* s, dcapi2_id id, dcapi2_bytes line) {
+	auto& I = impl(s);
+	if(auto st = I.enter(DCAPI2_CAP_HUB_CONTROL, false)) return I.note("hub_emulate", st);
+	string data;
+	if(auto st = I.readBytes(line, 64 * 1024, data)) return I.note("hub_emulate", st);
+	if(data.empty()) return I.note("hub_emulate", DCAPI2_E_ARG);
+	dcapi2_id from = 0;
+	string nick, text;
+	bool chat = false;
+	{
+		lock_guard<mutex> lock(I.mtx);
+		auto it = I.hubs.find(id);
+		if(it == I.hubs.end()) return I.note("hub_emulate", DCAPI2_E_STALE);
+		const bool adc = it->second.protocol == DCAPI2_PROTO_ADC;
+		if(data.find(adc ? '\n' : '|') != string::npos) return I.note("hub_emulate", DCAPI2_E_ARG);
+		if(!(it->second.flags & DCAPI2_HUBF_CONNECTED)) return I.note("hub_emulate", DCAPI2_E_STATE);
+		if(!I.sendRate.allow(100, 1000)) return I.note("hub_emulate", DCAPI2_E_LIMIT);
+		I.m.sent.push_back({ "emulate", id, data, 0, 0 });
+		if(adc && data.size() > 10 && data.compare(0, 5, "BMSG ") == 0 && data[9] == ' ') {
+			uint32_t sid = 0;
+			memcpy(&sid, data.data() + 5, 4);
+			for(const auto& u: I.users) if(u.second.hub == id && u.second.sid == sid) { from = u.first; nick = u.second.nick; }
+			text = adcUnescape(data.substr(10));
+			chat = from != 0;
+		} else if(!adc && data.size() > 3 && data[0] == '<') {
+			const size_t close = data.find("> ");
+			if(close != string::npos && close > 1) {
+				nick = data.substr(1, close - 1);
+				for(const auto& u: I.users) if(u.second.hub == id && u.second.nick == nick) from = u.first;
+				text = nmdcUnescape(data.substr(close + 2));
+				chat = true;
+			}
+		}
+	}
+	if(chat) deliverChatObservers(I, DCAPI2_EV_CHAT_IN, id, from, nick, text);
+	return DCAPI2_OK;
+}
+void deliverChatObservers(Mock::Impl& I, int32_t event, dcapi2_id hub, dcapi2_id user, const string& nick, const string& text) {
+	I.deliver(event, [&I, event, hub, user, nick, text](Sub& sub) {
+		dcapi2_chat_event e {};
+		e.size = sizeof(e); e.hub = hub; e.user = user; e.nick = { nick.c_str(), nick.size() }; e.text = { text.c_str(), text.size() };
+		sub.observer(I.session(), sub.user, event, &e);
+	});
+}
 dcapi2_status h_user_find(dcapi2_session* s, dcapi2_str cid, dcapi2_str hubUrl, dcapi2_id* user) {
 	auto& I = impl(s);
 	if(auto st = I.enter(DCAPI2_CAP_HUB_READ)) return I.note("user_find", st);
@@ -931,26 +1131,62 @@ dcapi2_status h_pm_send(dcapi2_session* s, dcapi2_id id, dcapi2_str text, uint32
 	return DCAPI2_OK;
 }
 
-// peers: a plugin that watches does not need them in these tests
-dcapi2_status h_peer_info(dcapi2_session* s, dcapi2_id, void*, size_t, size_t*) {
+// peers (PluginHostApi::peerInfo, peerSend, peerClose) and UDP (udpSend)
+dcapi2_status h_peer_info(dcapi2_session* s, dcapi2_id id, void* buf, size_t cap, size_t* needed) {
 	auto& I = impl(s);
 	if(auto st = I.enter(DCAPI2_CAP_NET_TAP)) return I.note("peer_info", st);
-	return DCAPI2_E_STALE;
+	lock_guard<mutex> lock(I.mtx);
+	auto it = I.peers.find(id);
+	if(it == I.peers.end()) return I.note("peer_info", DCAPI2_E_STALE);
+	const Peer& p = it->second;
+	dcapi2_peer_info r {};
+	r.size = sizeof(r); r.flags = p.flags; r.id = p.id; r.user = p.user; r.protocol = p.protocol; r.port = p.port;
+	return I.fill(r, { { offsetof(dcapi2_peer_info, ip), &p.ip } }, buf, cap, needed);
 }
-dcapi2_status h_peer_send(dcapi2_session* s, dcapi2_id, dcapi2_bytes) {
+// What AdcCommand's parser takes as a command: a type letter, three letters or digits, then a space or the end.
+bool adcCommandForm(const string& line) {
+	if(line.size() < 4 || string("BCDEFHIU").find(line[0]) == string::npos) return false;
+	for(size_t i = 1; i < 4; ++i) if(!((line[i] >= 'A' && line[i] <= 'Z') || (line[i] >= '0' && line[i] <= '9'))) return false;
+	return line.size() == 4 || line[4] == ' ';
+}
+dcapi2_status h_peer_send(dcapi2_session* s, dcapi2_id id, dcapi2_bytes line) {
 	auto& I = impl(s);
 	if(auto st = I.enter(DCAPI2_CAP_NET_INTERCEPT, false)) return I.note("peer_send", st);
-	return I.note("peer_send", DCAPI2_E_STALE);
+	string data;
+	if(auto st = I.readBytes(line, 64 * 1024, data)) return I.note("peer_send", st);
+	lock_guard<mutex> lock(I.mtx);
+	auto it = I.peers.find(id);
+	if(it == I.peers.end()) return I.note("peer_send", DCAPI2_E_STALE);
+	const Peer& p = it->second;
+	if(p.privateTransfer || data.compare(0, 4, "CPFT") == 0) return I.note("peer_send", DCAPI2_E_DENIED);
+	const bool nmdc = p.protocol == DCAPI2_PROTO_NMDC;
+	if(data.find(nmdc ? '|' : '\n') != string::npos) return I.note("peer_send", DCAPI2_E_ARG);
+	if(!nmdc && !adcCommandForm(data)) return I.note("peer_send", DCAPI2_E_ARG);
+	if(!I.sendRate.allow(100, 1000)) return I.note("peer_send", DCAPI2_E_LIMIT);
+	if(!nmdc && p.refuseCommands) return DCAPI2_E_STATE;          // the connection's state: an answer for the plugin, not its mistake
+	I.m.sent.push_back({ "peer", id, data, 0, 0 });
+	return DCAPI2_OK;
 }
-dcapi2_status h_peer_close(dcapi2_session* s, dcapi2_id, int32_t) {
+dcapi2_status h_peer_close(dcapi2_session* s, dcapi2_id id, int32_t graceless) {
 	auto& I = impl(s);
 	if(auto st = I.enter(DCAPI2_CAP_NET_INTERCEPT, false)) return I.note("peer_close", st);
-	return I.note("peer_close", DCAPI2_E_STALE);
+	lock_guard<mutex> lock(I.mtx);
+	if(!I.peers.erase(id)) return I.note("peer_close", DCAPI2_E_STALE);
+	I.m.sent.push_back({ "peerclose", id, graceless ? "graceless" : "", 0, 0 });
+	return DCAPI2_OK;
 }
-dcapi2_status h_udp_send(dcapi2_session* s, dcapi2_str, uint32_t, dcapi2_bytes) {
+dcapi2_status h_udp_send(dcapi2_session* s, dcapi2_str ip, uint32_t port, dcapi2_bytes data) {
 	auto& I = impl(s);
 	if(auto st = I.enter(DCAPI2_CAP_NET_UDP_SEND, false)) return I.note("udp_send", st);
-	return I.note("udp_send", DCAPI2_E_ARG);
+	string address, payload;
+	if(auto st = I.readStr(ip, 64, address)) return I.note("udp_send", st);
+	if(auto st = I.readBytes(data, 64 * 1024, payload)) return I.note("udp_send", st);
+	if(payload.empty() || port == 0 || port > 65535) return I.note("udp_send", DCAPI2_E_ARG);
+	if(!publicAddress(address)) return I.note("udp_send", DCAPI2_E_ARG);
+	if(!I.sendRate.allow(100, 1000)) return I.note("udp_send", DCAPI2_E_LIMIT);
+	lock_guard<mutex> lock(I.mtx);
+	I.m.sent.push_back({ "udp", 0, address + " " + to_string(port) + " " + payload, 0, 0 });
+	return DCAPI2_OK;
 }
 
 // queue
@@ -1196,6 +1432,32 @@ dcapi2_status h_log_close(dcapi2_session* s, dcapi2_id view) {
 
 const dcapi2_ui uiTable = { sizeof(dcapi2_ui), 1, h_menu_add, h_menu_remove, h_notify, h_play_sound, h_log_open, h_log_append, h_log_close };
 
+// the dcapi2.ui.win32 extension (PluginHostApi::mainWindow, post)
+void* w_main_window(dcapi2_session* s) {
+	auto& I = impl(s);
+	if(I.enter(DCAPI2_CAP_UI_NATIVE)) return nullptr;
+	return I.opt.ui ? I.m.fakeMainWindow : nullptr;
+}
+dcapi2_status w_post(dcapi2_session* s, void (*fn)(void*), void* user) {
+	auto& I = impl(s);
+	if(auto st = I.enter(DCAPI2_CAP_UI_NATIVE, false)) return I.note("post", st);
+	if(!I.opt.ui) return I.note("post", DCAPI2_E_UNSUPPORTED);
+	if(!fn) return I.note("post", DCAPI2_E_ARG);
+	{
+		lock_guard<mutex> lock(I.umutex);
+		I.uiTasks.push_back([&I, fn, user] {
+			// Counted first, then the state looked at: a stop that has begun waits for a call that saw the plugin running.
+			I.inflight.fetch_add(1);
+			if(I.accepting.load()) { ++I.m.postedRuns; fn(user); }
+			else ++I.m.postedDropped;
+			I.inflight.fetch_sub(1);
+		});
+	}
+	I.ucv.notify_one();
+	return DCAPI2_OK;
+}
+const dcapi2_ui_win32 win32Table = { sizeof(dcapi2_ui_win32), 1, w_main_window, w_post };
+
 const dcapi2_host* hostTable() {
 	static const dcapi2_host table = [] {
 		dcapi2_host h {};
@@ -1324,6 +1586,7 @@ dcapi2_status Mock::start() {
 	{
 		lock_guard<mutex> lock(I.mtx);
 		state = Running;
+		I.accepting = true;
 		for(auto& s: I.subs) {
 			if(s->published) continue;
 			s->published = true;
@@ -1335,9 +1598,9 @@ dcapi2_status Mock::start() {
 		for(auto& s: late) {
 			const uint32_t flags = I.uiFlags;
 			I.post([&I, s, flags] {
-				if(s->removed) return;
+				if(!enterSub(*s)) return;
 				dcapi2_ui_event ev {}; ev.size = sizeof(ev); ev.flags = flags;
-				++s->running; s->observer(I.session(), s->user, DCAPI2_EV_UI_READY, &ev); --s->running;
+				s->observer(I.session(), s->user, DCAPI2_EV_UI_READY, &ev); --s->running;
 			});
 		}
 	}
@@ -1351,6 +1614,7 @@ void Mock::stop() {
 	{
 		lock_guard<mutex> lock(I.mtx);
 		state = Stopping;                          // from here every call of the plugin answers DCAPI2_E_STATE, and no callback starts
+		I.accepting = false;
 		subs = I.subs;
 		for(auto& s: subs) s->removed = true;
 		I.commands.clear(); I.menus.clear();
@@ -1359,7 +1623,7 @@ void Mock::stop() {
 	// wait for callbacks that are running
 	const auto until = chrono::steady_clock::now() + chrono::seconds(5);
 	for(;;) {
-		bool busy = false;
+		bool busy = I.inflight.load() > 0;
 		for(auto& s: subs) if(s->running.load() > 0) busy = true;
 		if(!busy || chrono::steady_clock::now() > until) break;
 		this_thread::sleep_for(chrono::milliseconds(1));
@@ -1393,6 +1657,34 @@ User& Mock::addUser(dcapi2_id hub, const string& nick, const string& cid, uint32
 void Mock::removeUser(dcapi2_id user) { lock_guard<mutex> lock(pimpl->mtx); pimpl->users.erase(user); }
 QueueItem& Mock::addQueueItem(const QueueItem& item) { lock_guard<mutex> lock(pimpl->mtx); return pimpl->queue[item.target] = item; }
 void Mock::removeQueueItem(const string& target) { lock_guard<mutex> lock(pimpl->mtx); pimpl->queue.erase(target); }
+Peer& Mock::addPeer(dcapi2_id user, int32_t protocol) {
+	lock_guard<mutex> lock(pimpl->mtx);
+	Peer p;
+	p.id = pimpl->nextId++; p.user = user; p.protocol = protocol;
+	return pimpl->peers[p.id] = p;
+}
+void Mock::identifyPeer(dcapi2_id peer, dcapi2_id user) {
+	lock_guard<mutex> lock(pimpl->mtx);
+	auto it = pimpl->peers.find(peer);
+	if(it != pimpl->peers.end()) it->second.user = user;
+}
+const Peer* Mock::peer(dcapi2_id id) const {
+	lock_guard<mutex> lock(pimpl->mtx);
+	auto it = pimpl->peers.find(id);
+	return it == pimpl->peers.end() ? nullptr : &it->second;
+}
+void Mock::setHubFlags(dcapi2_id hub, uint32_t flags) {
+	lock_guard<mutex> lock(pimpl->mtx);
+	auto it = pimpl->hubs.find(hub);
+	if(it != pimpl->hubs.end()) it->second.flags = flags;
+}
+vector<Sent> Mock::sentOf(const string& kind) const {
+	lock_guard<mutex> lock(pimpl->mtx);
+	vector<Sent> out;
+	for(const auto& s: sent) if(s.kind == kind) out.push_back(s);
+	return out;
+}
+void Mock::drainUi() { if(pimpl->uiThread.joinable()) pimpl->onUi([] {}); }      // (once stopped there is no UI thread, and nothing left on it)
 const Hub* Mock::hub(dcapi2_id id) const { auto it = pimpl->hubs.find(id); return it == pimpl->hubs.end() ? nullptr : &it->second; }
 const User* Mock::user(dcapi2_id id) const { auto it = pimpl->users.find(id); return it == pimpl->users.end() ? nullptr : &it->second; }
 
@@ -1468,9 +1760,9 @@ Verdict Mock::chat(int32_t event, dcapi2_id hub, dcapi2_id user, const string& n
 		dcapi2_chat_event e {};
 		e.size = sizeof(e); e.flags = flags; e.hub = hub; e.user = user; e.nick = { nick.c_str(), nick.size() }; e.text = { current.c_str(), current.size() };
 		noteIntercept(*this);
-		++sub->running;
-		const auto answer = sub->intercept(pimpl->session(), sub->user, event, &e, &ctx);
-		--sub->running;
+		if(!enterSub(*sub)) continue;
+		int32_t answer;
+		{ InterceptScope scope(*sub); answer = sub->intercept(pimpl->session(), sub->user, event, &e, &ctx); }
 		if(answer == DCAPI2_CONSUME) consumed = true;
 		else if(answer == DCAPI2_REPLACE && ctx.hasText) { current = ctx.text; v.hasText = true; v.text = current; }
 	}
@@ -1486,9 +1778,9 @@ Verdict Mock::decorate(dcapi2_id hub, dcapi2_id user, const string& nick, const 
 	for(const auto& sub: pimpl->interceptors(DCAPI2_EV_CHAT_DECORATE)) {
 		Impl::Ctx ctx(Impl::Ctx::Kind::Decorate, &text, &v.ops);
 		noteIntercept(*this);
-		++sub->running;
+		if(!enterSub(*sub)) continue;
+		InterceptScope scope(*sub);
 		sub->intercept(pimpl->session(), sub->user, DCAPI2_EV_CHAT_DECORATE, &e, &ctx);       // the answer is ignored, as in the host
-		--sub->running;
 	}
 	return v;
 }
@@ -1515,12 +1807,11 @@ Verdict Mock::net(const NetMsg& n) {
 		if(take < source.size()) flags |= DCAPI2_NETF_TRUNCATED;
 		const uint64_t original = source.size();
 		pimpl->post([this, sub, n, payload, flags, original] {
-			if(sub->removed || state != Running) return;
+			if(state != Running || !enterSub(*sub)) return;
 			dcapi2_net_event e {};
 			e.size = sizeof(e); e.flags = flags; e.channel = n.channel; e.protocol = n.protocol; e.hub = n.hub; e.peer = n.peer; e.port = n.port;
 			e.original_len = original; e.ip = { n.ip.c_str(), n.ip.size() }; e.encoding = { n.encoding.c_str(), n.encoding.size() };
 			e.payload = { reinterpret_cast<const uint8_t*>(payload.data()), payload.size() };
-			++sub->running;
 			sub->observer(pimpl->session(), sub->user, n.event, &e);
 			--sub->running;
 		});
@@ -1537,9 +1828,9 @@ Verdict Mock::net(const NetMsg& n) {
 		e.original_len = current.size(); e.ip = { n.ip.c_str(), n.ip.size() }; e.encoding = { n.encoding.c_str(), n.encoding.size() };
 		e.payload = { reinterpret_cast<const uint8_t*>(current.data()), current.size() };
 		noteIntercept(*this);
-		++sub->running;
-		const auto answer = sub->intercept(pimpl->session(), sub->user, n.event, &e, &ctx);
-		--sub->running;
+		if(!enterSub(*sub)) continue;
+		int32_t answer;
+		{ InterceptScope scope(*sub); answer = sub->intercept(pimpl->session(), sub->user, n.event, &e, &ctx); }
 		if(answer == DCAPI2_CONSUME) consumed = true;
 		else if(answer == DCAPI2_REPLACE && ctx.hasBytes) { current = ctx.bytes; v.hasBytes = true; v.bytes = current; }
 	}

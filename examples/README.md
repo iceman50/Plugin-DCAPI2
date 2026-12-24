@@ -1,8 +1,9 @@
 # Examples
 
-Nine plugins that use DCAPI2 for things a user would want. [`hello`](hello/) is the small one to start from; the other eight each do one useful job and, between them, show
-every part of the API a plugin author is likely to reach for: observers, interceptors, commands, menus, log tabs, notifications and sounds, settings, timers, the queue,
-the network tap, HTTP, and a thread of the plugin's own for work that waits on another program.
+Eleven plugins that use DCAPI2. [`hello`](hello/) is the small one to start from. Eight each do one useful job and, between them, show every part of the API a plugin
+author is likely to reach for: observers, interceptors, commands, menus, log tabs, notifications and sounds, settings, timers, the queue, the network tap, HTTP, and a thread
+of the plugin's own for work that waits on another program. The last two use all of it: [`hub-sentinel`](hub-sentinel/) for a reason in every part (a toolkit for hub
+operators), and [`workbench`](workbench/) as a tool for people who write plugins (every call of the host table at the end of a command, and a self-test of the host).
 
 Every plugin has a header comment that says what it shows of the API and why it is written the way it is. Read the one for the part you need.
 
@@ -17,6 +18,8 @@ Every plugin has a header comment that says what it shows of the API and why it 
 | [`release-watcher`](release-watcher/) | Looks at the releases of up to five GitHub repositories and tells you when there is a new one. `/releases check\|status`. | `http_get` (HTTPS, GET only, hosts listed in the manifest), reading JSON that came from outside with limits, remembering what was seen across restarts, a polite use of someone else's rate limit. | `http`, `ui.view`, `ui.notify` |
 | [`wire-tap`](wire-tap/) | Shows the protocol lines your client sends and receives, in a tab. Off until you start it; stops by itself. `/wiretap on\|off\|status`. | The network tap: one observer for each kind of line, the host cutting lines before they are queued, redaction by the host, rate limits, and how to be careful with something this revealing. | `net.tap`, `ui.view`, `ui.menu` |
 | [`now-playing`](now-playing/) | Tells the chat what you are listening to, on Windows and Linux: `/np` (to the chat you typed it in), `/np me` (to you first), `/np auto` (every new track in a hub, off until you turn it on), `/np private`, `/np history\|stats\|players\|status\|source`. Reads Winamp and the windows of foobar2000, VLC, MPC, mpv, PotPlayer and Spotify (Windows), MPRIS players (Linux), VLC's web interface, MPD, a text file, and the "listening now" of ListenBrainz and Last.fm. The line is a template you write, with a progress bar. | A thread of the plugin's own for everything that waits (the host's threads are never held), a hand-written D-Bus client, `http_get` for two services, `DCAPI2_EV_TIMER_SECOND` as the plugin's clock, commands and three kinds of menu, values the plugin keeps itself, and what to do with text from a stranger's file tags before it goes to a chat. | `chat.write`, `hub.read`, `ui.menu`, `ui.view`, `ui.notify`, `http` |
+| [`hub-sentinel`](hub-sentinel/) | A toolkit for keeping a hub pleasant. It drops floods, repeats and blocked words (and shows them after all on request), marks people you watch and tells you when they come online (`/sentinel seen`), guards what you send, limits searches, closes peer connections from blocked users, prepares kicks (dry run first, then `/sentinel confirm`), opens and closes groups of hubs, fetches file lists, reads a block list from the web, and logs what it did, also to syslog. | Every part of the API, each for a reason: interceptors of chat, decorate and the protocol on the producer's thread (an immutable snapshot, never a host call), `hub_emulate`, `hub_send_raw`, peer and UDP sends, the queue, `http_get`, `core_stats`, `plugin_running`, three kinds of menu, and `ui.native` with `post()` to flash the taskbar on Windows. | Every capability except `net.tap.credentials` |
+| [`workbench`](workbench/) | A tool for people who write plugins. `/api <verb>` makes one call of the host table and says what the host answered, by name: hubs, users, settings, chat, the queue, peers, UDP, HTTP, menus, tabs, notifications, sounds and the native window. `/api watch` and `/api intercept` show events, or change them, for a few minutes. `/api selftest` runs about 80 checks that the host answers as the header says. | The whole host table from one place, the threads each callback runs on, packed records read by size and `DCAPI2_HAS`, interceptors that pass, consume, replace or mark, and handles given back with no lock held. | Every capability except `net.tap.credentials` |
 
 Some choices worth knowing about:
 
@@ -30,6 +33,13 @@ Some choices worth knowing about:
   the hub's menu), waits until a track has stayed on for a few seconds, and keeps a minimum gap and a cap per hour. Browsers are left out by default, because what a tab plays is not
   what you chose to listen to. Whatever a track says (tags are written by strangers) is cleaned, made one line, cut short, and given an `NP: ` in front when it would otherwise look
   like a command of the hub. The passwords of VLC and MPD go to `127.0.0.1` only. It does not ask to read chat, or for `net.tap.credentials`.
+- **Hub Sentinel and the Workbench ask for every capability but one**: neither asks for `net.tap.credentials`. That many capabilities is a lot to grant, so the manifest of each says
+  what each is for, and both start working with whatever subset the user grants.
+- **Hub Sentinel's kicks start in a dry run**, and a kick is sent only after `/sentinel confirm`. Its interceptors leave operators and hub bots alone, and what it drops can be shown
+  after all (`/sentinel release`).
+- **The Workbench sends only when you tell it to.** Its watches and interceptors end by themselves after a few minutes, and a Plugins menu item ends them all at once, so an
+  interceptor that drops what you type cannot lock you out. It fetches only from the hosts in its manifest (`example.com`). Each send of the self-test has an argument the header says is refused (hub 0, a reserved flag,
+  a loopback address), so a host that works sends nothing. The self-test's one setting is removed again, and its temporary tab is closed.
 - **Now Playing talks to other programs from its own thread**, because a player that does not answer must not hold one of the host's threads. That thread, the sockets to VLC and
   MPD, and the session bus of Linux are the plugin's own business; the capabilities are consent for what the host does, not a fence round the process. The manifest's description says what it reads and where it connects.
 
@@ -42,7 +52,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target dcext2_all
 ```
 
-`dcext2_all` builds all nine; `--target <name>_dcext2` builds one (for example `wire_tap_dcext2`). The packages are `build/examples/<folder>/<name>.dcext2`. Install one with
+`dcext2_all` builds all eleven; `--target <name>_dcext2` builds one (for example `wire_tap_dcext2`). The packages are `build/examples/<folder>/<name>.dcext2`. Install one with
 **File > Plugins > Add**; NoxDC++ shows what it asks for first. Use a test profile, as the [README](../README.md#quick-start) says.
 
 Add `-DDCAPI2_WERROR=ON` to build with warnings as errors, as the examples were built.

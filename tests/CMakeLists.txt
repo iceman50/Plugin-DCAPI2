@@ -57,6 +57,26 @@ dcapi2_plugin_test(stats       stats_logger)
 dcapi2_plugin_test(releases    release_watcher)
 dcapi2_plugin_test(wiretap     wire_tap)
 dcapi2_plugin_test(nowplaying  now_playing)
+dcapi2_plugin_test(sentinel    hub_sentinel)
+dcapi2_plugin_test(workbench   workbench)
+
+# The parts of Hub Sentinel that have no host to talk to (examples/hub-sentinel/sentinel_core.hpp), and random input into its parsers.
+add_executable(sentinel_units sentinel_units.cpp)
+target_include_directories(sentinel_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/hub-sentinel" "${PROJECT_SOURCE_DIR}/examples/common")
+target_compile_features(sentinel_units PRIVATE cxx_std_17)
+target_link_libraries(sentinel_units PRIVATE Threads::Threads)
+dcapi2_test_flags(sentinel_units)
+add_test(NAME sentinel_units COMMAND sentinel_units)
+
+# The parts of the DCAPI2 Workbench that have no host to talk to (examples/workbench/wb_core.hpp): every record at every size, and
+# random input.
+add_executable(workbench_units workbench_units.cpp)
+target_include_directories(workbench_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/workbench" "${PROJECT_SOURCE_DIR}/examples/common"
+    "${PROJECT_SOURCE_DIR}/include")
+target_compile_features(workbench_units PRIVATE cxx_std_17)
+target_link_libraries(workbench_units PRIVATE Threads::Threads)
+dcapi2_test_flags(workbench_units)
+add_test(NAME workbench_units COMMAND workbench_units)
 
 # Now Playing: its test talks to servers on this computer through the plugin's own socket code (examples/now-playing/np_net.hpp).
 target_include_directories(test_nowplaying PRIVATE "${PROJECT_SOURCE_DIR}/examples/now-playing" "${PROJECT_SOURCE_DIR}/examples/common")
