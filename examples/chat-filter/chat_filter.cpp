@@ -38,7 +38,7 @@
  *  - a command (/chatfilter, no capability needed) and a log tab for its answers.
  *
  * Messages longer than 64 KiB are checked in their first 64 KiB only. A filter like this is a convenience for the reader, not a
- * defence: a hub operator who wants to bypass it can.
+ * defense: a hub operator who wants to bypass it can.
  */
 
 #include <dcapi2.hpp>

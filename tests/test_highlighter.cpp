@@ -139,7 +139,7 @@ TEST(other_names_and_whole_words) {
 	w.m.stop();
 }
 
-TEST(keywords_and_colours) {
+TEST(keywords_and_colors) {
 	World w;
 	w.startOk();
 	w.set("keywords", "ubuntu; =linux ;");

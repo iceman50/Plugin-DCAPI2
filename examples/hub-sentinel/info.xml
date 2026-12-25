@@ -59,7 +59,7 @@ It asks for nearly everything a plugin can ask for, each for one of the jobs abo
 		<Setting Key="guard_words" Type="string" Label="Guarded words (what you send)" Help="Separated by ;. A public message of yours that contains one is stopped once; sending it again within 30 seconds sends it. The words are never written to the tab." Default=""/>
 		<Setting Key="aliases" Type="string" Label="Aliases" Help="key=text, separated by ;, such as brb=be right back; afk=away for a while. Writing ;;brb in a message (public or private) sends the text instead. Keys are a-z, 0-9, _ and -." Default=""/>
 		<Setting Key="highlight" Type="bool" Label="Mark watched nicks in chat" Default="1"/>
-		<Setting Key="highlight_color" Type="choice" Label="Colour of the marks" Default="orange">
+		<Setting Key="highlight_color" Type="choice" Label="Color of the marks" Default="orange">
 			<Choice Value="orange" Label="Orange"/>
 			<Choice Value="red" Label="Red"/>
 			<Choice Value="blue" Label="Blue"/>

@@ -24,7 +24,7 @@ In order, it
 
   1. copies the SDK (include, schemas, docs, tools, cmake, examples, tests, ...) to dist/dcapi2-sdk-<API version>/;
   2. builds that copy with MinGW-w64 into build/dist-win;
-  3. builds the same copy in the WSL distribution (in its home folder, dcapi2-dist, removed afterwards) and brings the packages back;
+  3. builds the same copy in the WSL distribution (in its home folder, dcapi2-dist, removed afterward) and brings the packages back;
   4. packs each plugin again with its Windows and its Linux library in one .dcext2 (dist/dcapi2-sdk-<version>/plugins/);
   5. checks the packages, writes BUILD-INFO.txt, plugins/README.txt and plugins/SHA256SUMS, and zips the folder to
      dist/dcapi2-sdk-<API version>.zip.

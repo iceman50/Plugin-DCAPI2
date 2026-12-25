@@ -358,7 +358,7 @@ private:
 	}
 
 	void onAnswer(dcapi2_id request, const dcapi2_http_result& result) {
-		// The answer to a request of a round that was given up (it is cancelled, but the host may still say so) is not this round's.
+		// The answer to a request of a round that was given up (it is canceled, but the host may still say so) is not this round's.
 		if(!activeRound || !request || activeRound->pending != request) return;
 		activeRound->pending = 0;
 		const Repo repo = activeRound->current;

@@ -636,7 +636,7 @@ TEST(listenbrainz_and_lastfm_are_asked_politely_and_through_the_host) {
 	CHECK_STOPPED_CLEANLY(w.m);
 }
 
-TEST(a_web_request_on_its_way_when_the_plugin_stops_is_cancelled) {
+TEST(a_web_request_on_its_way_when_the_plugin_stops_is_canceled) {
 	Rig r("cancel");
 	auto& w = *r.w;
 	w.m.setConfigRaw("sources", "listenbrainz", 's');

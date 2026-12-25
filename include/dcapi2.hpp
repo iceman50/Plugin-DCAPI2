@@ -443,7 +443,7 @@ public:
 	dcapi2_status queue_set_priority(std::string_view target, int32_t priority) const {
 		return table_->queue_set_priority(session_, str(target), priority);
 	}
-	/** Pause (true) or let run again (false). Returns the status; `paused_now` is whether the item is paused afterwards. */
+	/** Pause (true) or let run again (false). Returns the status; `paused_now` is whether the item is paused afterward. */
 	dcapi2_status queue_pause(std::string_view target, bool pause, bool* paused_now = nullptr) const {
 		int32_t paused = pause ? 1 : 0;
 		const auto status = table_->queue_pause(session_, str(target), &paused);

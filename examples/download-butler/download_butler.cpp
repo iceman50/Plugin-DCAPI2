@@ -32,7 +32,7 @@
  *    and respect for what the user chose: an item whose priority is not the normal one has been given its priority by a person;
  *  - that there is no call to list the queue, so the plugin follows it by the events and, once a minute, asks about the
  *    items it follows (bounded: at most 1000), and forgets the ones the host no longer knows;
- *  - volume: a folder of ten thousand files arrives as ten thousand events, so the plugin summarises what it did, once a
+ *  - volume: a folder of ten thousand files arrives as ten thousand events, so the plugin summarizes what it did, once a
  *    second, in a line for each priority, and does not write a line for each file;
  *  - a notification and a sound shipped in the package, with the host's shared allowance for them (see NotifyBudget).
  *

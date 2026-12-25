@@ -211,7 +211,7 @@ TEST(only_so_many_extensions_are_read) {
 	w.m.stop();
 }
 
-TEST(a_big_batch_is_summarised_not_listed) {
+TEST(a_big_batch_is_summarized_not_listed) {
 	World w;
 	w.startOk();
 	for(int i = 0; i < 3000; ++i) w.add("file" + to_string(i) + (i % 3 ? ".nfo" : ".iso"));

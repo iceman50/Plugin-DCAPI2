@@ -1359,7 +1359,7 @@ private:
 			had = pending.has_value();
 			pending.reset();
 		}
-		reply(hub, had ? "Cancelled." : "Nothing to cancel.");
+		reply(hub, had ? "Canceled." : "Nothing to cancel.");
 	}
 
 	// ---- hub groups

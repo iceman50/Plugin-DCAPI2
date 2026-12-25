@@ -11,7 +11,7 @@
 	<Author>NoxDC++</Author>
 	<Description>Makes what you care about in chat easy to see, and a few useful things clickable.
 
-Your names (your nick on the hub, and any others you list) are shown in bold and a colour, and so are your keywords. A root hash (TTH) that somebody pastes becomes a magnet link. "#123" becomes a link to that issue, if you give the address of your tracker. ":fire:" and other shortcodes become emoji, if you turn that on.
+Your names (your nick on the hub, and any others you list) are shown in bold and a color, and so are your keywords. A root hash (TTH) that somebody pastes becomes a magnet link. "#123" becomes a link to that issue, if you give the address of your tracker. ":fire:" and other shortcodes become emoji, if you turn that on.
 
 It only changes how a message is shown: nothing that is sent, saved or logged is changed, and no message is hidden.
 
@@ -25,7 +25,7 @@ It asks to decorate chat (chat.intercept) and to see your nick on each hub (hub.
 	<Settings>
 		<Setting Key="own_nick" Type="bool" Label="Highlight your nick on each hub" Help="Your nick on the hub a message is in, whatever it is there." Default="1"/>
 		<Setting Key="names" Type="string" Label="Other names that mean you" Help="Separate with ; (for example: Bob;Robert). Matched as whole words, ignoring case." Default=""/>
-		<Setting Key="mention_color" Type="choice" Label="Colour for your names" Help="Your names are also shown in bold." Default="orange">
+		<Setting Key="mention_color" Type="choice" Label="Color for your names" Help="Your names are also shown in bold." Default="orange">
 			<Choice Value="orange" Label="Orange"/>
 			<Choice Value="red" Label="Red"/>
 			<Choice Value="green" Label="Green"/>
@@ -35,7 +35,7 @@ It asks to decorate chat (chat.intercept) and to see your nick on each hub (hub.
 			<Choice Value="none" Label="Bold only"/>
 		</Setting>
 		<Setting Key="keywords" Type="string" Label="Keywords" Help="Separate with ;. Ignoring case. Start one with = to match whole words only (for example: =linux;ubuntu)." Default=""/>
-		<Setting Key="keyword_color" Type="choice" Label="Colour for keywords" Default="teal">
+		<Setting Key="keyword_color" Type="choice" Label="Color for keywords" Default="teal">
 			<Choice Value="orange" Label="Orange"/>
 			<Choice Value="red" Label="Red"/>
 			<Choice Value="green" Label="Green"/>

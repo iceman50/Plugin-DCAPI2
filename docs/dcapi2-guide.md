@@ -313,7 +313,7 @@ their callbacks are not called, so what `user` points to is the plugin's to rele
 `core_stats` (needs `core.stats`) fills `dcapi2_core_stats`: uptime, share bytes and files, totals downloaded and uploaded, current speeds, hubs,
 transfers, slots and queue size. `host_info` says which program runs (name, version), the DCAPI2 version it offers, the platform, the interface
 language, whether there is an interface, and the plugin's install and data folders. `plugin_running(uuid)` tells whether another plugin runs.
-A plugin can declare in its manifest the plugins it needs (`Dependencies`); the host checks them when the plugin starts, not afterwards.
+A plugin can declare in its manifest the plugins it needs (`Dependencies`); the host checks them when the plugin starts, not afterward.
 
 ## 13. The user interface
 
@@ -328,7 +328,7 @@ have an interface (the daemon) or the plugin holds none of `ui.menu`, `ui.view` 
 - **Log tabs** (`log_open`, `log_append`, `log_close`; `ui.view`): a read-only tab owned by the plugin, titled 1 to 64 bytes. A line (at most 4096 bytes)
   has a severity (`DCAPI2_SEV_INFO`, `_WARNING`, `_ERROR`) and is shown with the time, and "Warning: " or "Error: " in front when it is not info. The
   tab keeps the most recent text: the Windows tab about 256 KiB, the Linux tab 5,000 lines. A plugin can have 8 tabs and write 500 lines a second.
-  The tab is named "plugin: title" and does not take the focus. The user can close a tab; what the plugin writes to it afterwards is dropped (no
+  The tab is named "plugin: title" and does not take the focus. The user can close a tab; what the plugin writes to it afterward is dropped (no
   error). Tabs can be opened only once the plugin is Running (`DCAPI2_E_STATE` in `start`): open them in the `UI_READY` observer.
 - **Notifications and sounds** (`notify`, `play_sound`; `ui.notify`): a balloon whose heading is the plugin's name and the title (a title is at most
   128 bytes and the text 512), and a sound from a file in the plugin's install folder or, failing that, its data folder (a plain file name, at most

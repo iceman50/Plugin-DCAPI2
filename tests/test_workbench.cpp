@@ -298,7 +298,7 @@ TEST(intercepting_events) {
 	// Marking what is shown.
 	w.api("intercept chat.decorate mark");
 	const auto d = w.m.decorate(w.adc, w.bob, "bob", "look here");
-	CHECK_EQ(Mock::render("look here", d.ops), string("<b><c:c0392b>look here</b></c>"));     // bold, then the colour
+	CHECK_EQ(Mock::render("look here", d.ops), string("<b><c:c0392b>look here</b></c>"));     // bold, then the color
 	// A protocol line.
 	w.api("intercept net.hub.in replace BINF AAAB NIsomebody");
 	const auto line = hubIn(w, "BINF AAAB NIbob", w.adc);

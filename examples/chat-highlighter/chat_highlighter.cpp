@@ -19,8 +19,8 @@
 /**
  * Chat Highlighter: makes the things you care about in chat easy to see, and a few useful things clickable.
  *
- *  - your names: your nick on the hub the message is in, and any other names you list, in bold and a colour;
- *  - your keywords, in a colour;
+ *  - your names: your nick on the hub the message is in, and any other names you list, in bold and a color;
+ *  - your keywords, in a color;
  *  - a bare root hash (TTH) that somebody pasted becomes a magnet link;
  *  - "#123" becomes a link to that issue or ticket, for a tracker address you give;
  *  - ":fire:" and a few dozen other shortcodes become the emoji (off until you ask).

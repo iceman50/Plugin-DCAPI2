@@ -196,7 +196,7 @@ These are the places where a port can behave differently from the old plugin wit
 11. **Credentials** are removed from what a plugin without `net.tap.credentials` sees (the hub password, the private ID and the key of encrypted search results). Such a plugin
     cannot intercept a line that carries them.
 12. **Settings of the program** are not readable. See section 7.
-13. **Dependencies** are checked when a plugin starts, not afterwards: a plugin that another one depends on can be disabled while the dependent one runs.
+13. **Dependencies** are checked when a plugin starts, not afterward: a plugin that another one depends on can be disabled while the dependent one runs.
 14. **Updating** a plugin whose library is still mapped stores the new files and takes effect after a restart; the Plugins page says so. An update whose binary changed asks again.
 15. **A plugin that crashed the program** while loading, or in its first 15 seconds, is turned off at the next start (Quarantined) until the user enables it.
 16. **Notifications** show "Plugin: title"; **log tabs** are named "Plugin: title".

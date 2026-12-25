@@ -688,14 +688,14 @@ TEST(kicking_on_nmdc_needs_a_confirmation_and_starts_dry) {
 	CHECK(pms.size() == 1 && pms[0].target == w.oldBob && pms[0].text == "You are being kicked because: Breaking the hub rules");
 	CHECK(chats.size() == 1 && chats[0].target == w.nmdc && chats[0].flags == DCAPI2_CHAT_FLAG_THIRD_PERSON && chats[0].text == "is kicking bob because: Breaking the hub rules");
 	CHECK(raws.size() == 1 && raws[0].target == w.nmdc && raws[0].text == "$Kick bob");
-	// Too late, cancelled, a nick that cannot go into a raw line.
+	// Too late, canceled, a nick that cannot go into a raw line.
 	w.command("/sentinel kick bob", w.nmdc);
 	w.tick(31);
 	w.command("/sentinel confirm", w.nmdc);
 	CHECK_EQ(w.lastLocal(w.nmdc), string("That was more than 30 seconds ago: prepare it again."));
 	w.command("/sentinel kick bob", w.nmdc);
 	w.command("/sentinel cancel", w.nmdc);
-	CHECK_EQ(w.lastLocal(w.nmdc), string("Cancelled."));
+	CHECK_EQ(w.lastLocal(w.nmdc), string("Canceled."));
 	w.command("/sentinel confirm", w.nmdc);
 	CHECK_EQ(w.lastLocal(w.nmdc), string("Nothing to confirm."));
 	w.command("/sentinel kick bo$b|$Kick x", w.nmdc);

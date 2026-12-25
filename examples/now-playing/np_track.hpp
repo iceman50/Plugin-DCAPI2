@@ -23,7 +23,7 @@
  *  - Track        what a source (a player, a file, a web service) reported, after sanitize() has made it safe to show.
  *  - Template     the line that is sent to the chat: "NP: [{artist} - ]{title}[ ({album})]". {name} is a value; [ ... ] is a part
  *                 that is left out when a value inside it is empty; {name:N} cuts text to N characters (the width of {bar}).
- *  - Pattern      a template run backwards: it takes the fields out of the title of a window or the line of a file.
+ *  - Pattern      a template run backward: it takes the fields out of the title of a window or the line of a file.
  *                 "{track} - VLC media player" matches "Song - Artist - VLC media player". No regular expressions: a pattern
  *                 is literal text and captures, and matching it costs time proportional to the text.
  *  - finish_message()  the last step before a line is said in a chat: one line, bounded, and not a command for a hub's bot.
@@ -332,7 +332,7 @@ inline string finish_message(string_view text) {
 	return tidy(line, kMaxMessage);
 }
 
-// ---- patterns: a template run backwards -------------------------------------------------------------------
+// ---- patterns: a template run backward -------------------------------------------------------------------
 
 /** "Artist - Title" (a hyphen or an en dash with a space either side) cut in two at the first such mark; with none, all is the title. */
 inline void split_track(string_view text, string& artist, string& title) {

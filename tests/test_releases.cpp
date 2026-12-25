@@ -513,7 +513,7 @@ TEST(answers_that_cannot_be_used_are_reported_and_harmless) {
 	}
 	CHECK(w.said("could not be read"));
 	CHECK(w.said("is not a list of releases"));
-	// Still itself afterwards.
+	// Still itself afterward.
 	w.check();
 	w.answer(w.calls() - 1, list({ R("v1.1", "2026-12-12T10:00:00Z") }));
 	CHECK_EQ(w.m.notices.size(), size_t(1));
