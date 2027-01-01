@@ -40,7 +40,7 @@ const string kTth = "LWPNACQDBZRYXW3VHJVCJ64QBZNGHOHHHZWCLNQ";      // the root 
 struct World {
 	Mock m;
 	Hub* hub = nullptr;
-	explicit World(Options o = options("chat-highlighter", "chat_highlighter")) : m(std::move(o)) {
+	explicit World(Options o = options("ChatHighlighter", "ChatHighlighter")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		hub = &m.addHub("adc://hub.example.org:411", "Example Hub", "Bob");
@@ -405,7 +405,7 @@ TEST(only_so_many_patterns_are_read) {
 }
 
 TEST(without_hub_read_the_listed_names_still_work) {
-	auto o = options("chat-highlighter", "chat_highlighter");
+	auto o = options("ChatHighlighter", "ChatHighlighter");
 	o.deny.insert("hub.read");
 	World w(std::move(o));
 	w.startOk();

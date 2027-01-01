@@ -37,7 +37,7 @@ namespace {
 struct World {
 	Mock m;
 	Hub* hub = nullptr;
-	explicit World(Options o = options("chat-filter", "chat_filter")) : m(std::move(o)) {
+	explicit World(Options o = options("ChatFilter", "ChatFilter")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		hub = &m.addHub("adc://hub.example.org:411", "Example Hub", "Me");
@@ -398,7 +398,7 @@ TEST(nothing_leaks_between_threads_and_settings_changes) {
 }
 
 TEST(without_hub_read_it_still_filters) {
-	auto o = options("chat-filter", "chat_filter");
+	auto o = options("ChatFilter", "ChatFilter");
 	o.deny.insert("hub.read");
 	World w(std::move(o));
 	w.startOk();
@@ -411,7 +411,7 @@ TEST(without_hub_read_it_still_filters) {
 }
 
 TEST(without_the_interface_it_writes_to_the_system_log) {
-	auto o = options("chat-filter", "chat_filter");
+	auto o = options("ChatFilter", "ChatFilter");
 	o.ui = false;
 	World w(std::move(o));
 	w.startOk();
@@ -427,7 +427,7 @@ TEST(without_the_interface_it_writes_to_the_system_log) {
 }
 
 TEST(without_ui_view_it_still_filters_and_says_so_in_the_system_log) {
-	auto o = options("chat-filter", "chat_filter");
+	auto o = options("ChatFilter", "ChatFilter");
 	o.deny.insert("ui.view");
 	o.deny.insert("ui.notify");
 	World w(std::move(o));

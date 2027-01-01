@@ -40,7 +40,7 @@ const uint64_t kT0 = 1800000000;
 struct World {
 	Mock m;
 	uint64_t now = kT0;
-	explicit World(Options o = options("wire-tap", "wire_tap")) : m(std::move(o)) {
+	explicit World(Options o = options("WireTap", "WireTap")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 	}
@@ -485,7 +485,7 @@ TEST(it_can_be_stopped_while_capturing_and_started_again) {
 }
 
 TEST(without_a_window_it_captures_nothing) {
-	auto o = options("wire-tap", "wire_tap");
+	auto o = options("WireTap", "WireTap");
 	o.ui = false;
 	World w(std::move(o));
 	w.startOk();
@@ -499,7 +499,7 @@ TEST(without_a_window_it_captures_nothing) {
 }
 
 TEST(without_net_tap_it_says_so) {
-	auto o = options("wire-tap", "wire_tap");
+	auto o = options("WireTap", "WireTap");
 	o.deny = { "net.tap" };
 	World w(std::move(o));
 	w.startOk();

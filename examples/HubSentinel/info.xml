@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The manifest of the Hub Sentinel example. dcext2-pack.py adds the <Plugin> elements (one per binary it is given)
+	and the <Files> element (one per extra file); everything else is written here.
+-->
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{95a5ff28-c1c7-4864-a033-2fbf3acc9409}</UUID>
+	<Name>Hub Sentinel</Name>
+	<Version>1.00</Version>
+	<Author>NoxDC++</Author>
+	<Description>A toolkit for keeping your hubs pleasant: a flood guard, a watch list, a guard for what you send, and help for operators.
+
+Flood guard: chat and private messages from somebody who says too much too fast, says the same thing again and again, is on your block list or uses a word you blocked are dropped. Operators and hub bots are left alone. The last 50 public messages that were dropped are kept: /sentinel quarantine lists them and /sentinel release shows one after all. If the Chat Filter example is running, Sentinel leaves words to it.
+
+What you send: ";;brb" becomes the text you gave it (aliases), and a public message that contains one of your guarded words (a password, a phone number) is stopped once; send it again within 30 seconds to send it anyway.
+
+Watch list: the nicks you watch are marked in chat, and when one comes online you get a notification, a sound and (on Windows) a flashing taskbar button. /sentinel seen tells when one was last seen, and last said something.
+
+Protocol guard (off until you set it): a limit to the searches a hub may send each second, and a refusal of the hub's redirects. Peer guard: a connection from somebody on the block list is closed.
+
+For operators: /sentinel kick (or the user menu) shows what it would send and /sentinel confirm sends it; it begins in a dry run that sends nothing. /sentinel open and close open or close a group of hubs. The user menu fetches somebody's file list first in the queue; /sentinel fetch downloads a magnet link into Sentinel in your download folder. A block list (nick:, cid: and word: lines) can come from raw.githubusercontent.com or gist.githubusercontent.com. Everything Sentinel does is written to its tab and, if you give one, to a syslog server (a public address).
+
+It asks for nearly everything a plugin can ask for, each for one of the jobs above: to read chat (chat.read: when somebody you watch last spoke), to write in chat (chat.write: answers in the window, operator commands) and to change and drop it (chat.intercept), to see and drop protocol lines and to close connections (net.tap, net.intercept), to send syslog datagrams (net.udp.send), to see and open hubs and to send operator commands (hub.read, hub.control), to use the queue (queue.read, queue.write), the web for the block list (http), statistics (core.stats), menus, a tab, notifications and the main window (ui.menu, ui.view, ui.notify, ui.native). It does not ask to see passwords on the wire (net.tap.credentials). Type /sentinel help for every command.</Description>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
+	<Ui>optional</Ui>
+	<Capabilities>
+		<Capability>chat.read</Capability>
+		<Capability>chat.write</Capability>
+		<Capability>chat.intercept</Capability>
+		<Capability>net.tap</Capability>
+		<Capability>net.intercept</Capability>
+		<Capability>net.udp.send</Capability>
+		<Capability>hub.read</Capability>
+		<Capability>hub.control</Capability>
+		<Capability>queue.read</Capability>
+		<Capability>queue.write</Capability>
+		<Capability>http</Capability>
+		<Capability>core.stats</Capability>
+		<Capability>ui.menu</Capability>
+		<Capability>ui.view</Capability>
+		<Capability>ui.notify</Capability>
+		<Capability>ui.native</Capability>
+	</Capabilities>
+	<HttpHosts>
+		<Host>raw.githubusercontent.com</Host>
+		<Host>gist.githubusercontent.com</Host>
+	</HttpHosts>
+	<Settings>
+		<Setting Key="flood_messages" Type="int" Label="Flood: most messages from one person" Help="More than this many messages within the time below is a flood, and the rest are dropped. 0 turns this check off." Min="0" Max="100" Default="6"/>
+		<Setting Key="flood_seconds" Type="int" Label="Flood: within (seconds)" Min="1" Max="300" Default="10"/>
+		<Setting Key="flood_repeats" Type="int" Label="Flood: most times the same message in a row" Help="The same text more often than this, one after the other, is dropped. 0 turns this check off." Min="0" Max="50" Default="3"/>
+		<Setting Key="flood_pm" Type="bool" Label="Guard private messages too" Help="Look at private messages for flood and blocked words as well. Somebody on the block list is always dropped." Default="1"/>
+		<Setting Key="exempt_ops" Type="bool" Label="Leave operators and hub bots alone" Default="1"/>
+		<Setting Key="blocked_words" Type="string" Label="Blocked words" Help="Separated by ; and matched ignoring case. =word matches whole words only. At most 64, of 48 bytes each (together with those of the block list). Left to Chat Filter when that example runs." Default=""/>
+		<Setting Key="quarantine" Type="bool" Label="Keep dropped public messages" Help="The last 50, to list with /sentinel quarantine and show with /sentinel release." Default="1"/>
+		<Setting Key="blocklist_url" Type="string" Label="Block list address" Help="An https address on raw.githubusercontent.com or gist.githubusercontent.com of a text file with one entry a line: nick:somebody, cid:39 base32 characters, word:some words. Lines that begin with # are comments. At most 256 KiB. Empty: none." Default=""/>
+		<Setting Key="blocklist_hours" Type="int" Label="Fetch the block list again every (hours)" Min="1" Max="168" Default="24"/>
+		<Setting Key="guard_words" Type="string" Label="Guarded words (what you send)" Help="Separated by ;. A public message of yours that contains one is stopped once; sending it again within 30 seconds sends it. The words are never written to the tab." Default=""/>
+		<Setting Key="aliases" Type="string" Label="Aliases" Help="key=text, separated by ;, such as brb=be right back; afk=away for a while. Writing ;;brb in a message (public or private) sends the text instead. Keys are a-z, 0-9, _ and -." Default=""/>
+		<Setting Key="highlight" Type="bool" Label="Mark watched nicks in chat" Default="1"/>
+		<Setting Key="highlight_color" Type="choice" Label="Color of the marks" Default="orange">
+			<Choice Value="orange" Label="Orange"/>
+			<Choice Value="red" Label="Red"/>
+			<Choice Value="blue" Label="Blue"/>
+			<Choice Value="green" Label="Green"/>
+			<Choice Value="purple" Label="Purple"/>
+		</Setting>
+		<Setting Key="notify_watched" Type="bool" Label="Tell me when somebody I watch comes online" Help="A notification, the sound below and the taskbar flash. It is always written to the tab." Default="1"/>
+		<Setting Key="alert_sound" Type="string" Label="Sound" Help="A sound file of the plugin's (alert.wav comes with it) or one put in its data folder. Empty: no sound." Default="alert.wav"/>
+		<Setting Key="flash" Type="bool" Label="Flash the taskbar button (Windows)" Default="1"/>
+		<Setting Key="search_limit" Type="int" Label="Most searches a hub may send each second" Help="Searches over this are dropped before they are answered, which spares your upload on a busy hub. 0: no limit." Min="0" Max="10000" Default="0"/>
+		<Setting Key="block_redirects" Type="bool" Label="Do not follow a hub's redirects" Help="A hub that tells you to go elsewhere ($ForceMove, or ADC QUI with RD) is not obeyed; the hub then usually disconnects you." Default="0"/>
+		<Setting Key="peer_guard" Type="bool" Label="Close connections from people on the block list" Default="1"/>
+		<Setting Key="dry_run" Type="bool" Label="Operator actions: dry run" Help="On: /sentinel confirm only shows what would be sent. Turn it off to really kick." Default="1"/>
+		<Setting Key="kick_reason" Type="string" Label="Kick reason, when none is given" Default="Breaking the hub rules"/>
+		<Setting Key="adc_kick" Type="string" Label="The hub's kick command (ADC)" Help="ADC has no kick of its own: hubs take a command in chat. %[nick] and %[reason] are filled in." Default="+kick %[nick] %[reason]"/>
+		<Setting Key="groups" Type="string" Label="Hub groups" Help="name = address address ...; name = ... such as ops = adcs://a.example:1511 adcs://b.example:1511. /sentinel open ops opens them, /sentinel close ops closes them. At most 16 groups of 16 hubs." Default=""/>
+		<Setting Key="list_minutes" Type="int" Label="Give up on a file list after (minutes)" Help="A file list asked for from the menu that has not begun to come by then is taken out of the queue." Min="1" Max="240" Default="15"/>
+		<Setting Key="status_minutes" Type="int" Label="Write a status line every (minutes)" Help="0: never (the menu and /sentinel status still show it)." Min="0" Max="1440" Default="60"/>
+		<Setting Key="syslog" Type="string" Label="Syslog server" Help="address:port (203.0.113.7:514, or [2001:db8::7]:514) to send what is written to the tab to, as RFC 5424 over UDP. The program sends only to public addresses, not to a home or office network. The guard's notes about your own messages are never sent. Empty: none." Default=""/>
+	</Settings>
+</dcext2>

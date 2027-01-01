@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The manifest of the Buddy Alert example. dcext2-pack.py adds the <Plugin> elements (one per binary it is given)
+	and the <Files> element (one per extra file); everything else is written here.
+-->
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{6dff9936-8c34-4eee-b098-fc4520149ada}</UUID>
+	<Name>Buddy Alert</Name>
+	<Version>1.00</Version>
+	<Author>NoxDC++</Author>
+	<Description>Tells you when someone on your buddy list comes online, in any hub you are in.
+
+Add a person from the right-click menu of a user ("Buddy Alert: add to buddy list"). The plugin keeps the person's CID, so the alert comes whatever nick they use and in whichever hub they join. Several buddies arriving together (a hub that reconnects) are announced with one notification and one sound.
+
+It asks to see hubs and users (to know who comes online), to add menu items, to open a log tab and to show notifications and play its sound. It cannot send chat, read your messages or use the network.</Description>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
+	<Ui>optional</Ui>
+	<Capabilities>
+		<Capability>hub.read</Capability>
+		<Capability>ui.menu</Capability>
+		<Capability>ui.view</Capability>
+		<Capability>ui.notify</Capability>
+	</Capabilities>
+	<Settings>
+		<Setting Key="notify" Type="bool" Label="Show a notification" Help="Show a notification when a buddy comes online. The alert is always written to the Buddies tab and to the system log." Default="1"/>
+		<Setting Key="sound" Type="bool" Label="Play a sound" Help="Play a short chime with the notification." Default="1"/>
+		<Setting Key="cooldown" Type="int" Label="Quiet time for each buddy (seconds)" Help="A buddy who comes online again (in another hub, or after a reconnect) within this time does not ring again." Min="10" Max="3600" Default="120"/>
+	</Settings>
+</dcext2>

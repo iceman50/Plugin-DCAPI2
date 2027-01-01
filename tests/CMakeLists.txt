@@ -48,38 +48,38 @@ function(dcapi2_plugin_test name plugin)
     set_tests_properties(${name} PROPERTIES TIMEOUT 900)
 endfunction()
 
-dcapi2_plugin_test(hello       hello)
-dcapi2_plugin_test(buddy       buddy_alert)
-dcapi2_plugin_test(highlighter chat_highlighter)
-dcapi2_plugin_test(filter      chat_filter)
-dcapi2_plugin_test(butler      download_butler)
-dcapi2_plugin_test(stats       stats_logger)
-dcapi2_plugin_test(releases    release_watcher)
-dcapi2_plugin_test(wiretap     wire_tap)
-dcapi2_plugin_test(nowplaying  now_playing)
-dcapi2_plugin_test(sentinel    hub_sentinel)
-dcapi2_plugin_test(workbench   workbench)
+dcapi2_plugin_test(hello       Hello)
+dcapi2_plugin_test(buddy       BuddyAlert)
+dcapi2_plugin_test(highlighter ChatHighlighter)
+dcapi2_plugin_test(filter      ChatFilter)
+dcapi2_plugin_test(butler      DownloadButler)
+dcapi2_plugin_test(stats       StatsLogger)
+dcapi2_plugin_test(releases    ReleaseWatcher)
+dcapi2_plugin_test(wiretap     WireTap)
+dcapi2_plugin_test(nowplaying  NowPlaying)
+dcapi2_plugin_test(sentinel    HubSentinel)
+dcapi2_plugin_test(workbench   Workbench)
 
-# The parts of Hub Sentinel that have no host to talk to (examples/hub-sentinel/sentinel_core.hpp), and random input into its parsers.
+# The parts of Hub Sentinel that have no host to talk to (examples/HubSentinel/sentinel_core.hpp), and random input into its parsers.
 add_executable(sentinel_units sentinel_units.cpp)
-target_include_directories(sentinel_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/hub-sentinel" "${PROJECT_SOURCE_DIR}/examples/common")
+target_include_directories(sentinel_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/HubSentinel" "${PROJECT_SOURCE_DIR}/examples/common")
 target_compile_features(sentinel_units PRIVATE cxx_std_17)
 target_link_libraries(sentinel_units PRIVATE Threads::Threads)
 dcapi2_test_flags(sentinel_units)
 add_test(NAME sentinel_units COMMAND sentinel_units)
 
-# The parts of the DCAPI2 Workbench that have no host to talk to (examples/workbench/wb_core.hpp): every record at every size, and
+# The parts of the DCAPI2 Workbench that have no host to talk to (examples/Workbench/wb_core.hpp): every record at every size, and
 # random input.
 add_executable(workbench_units workbench_units.cpp)
-target_include_directories(workbench_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/workbench" "${PROJECT_SOURCE_DIR}/examples/common"
+target_include_directories(workbench_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/Workbench" "${PROJECT_SOURCE_DIR}/examples/common"
     "${PROJECT_SOURCE_DIR}/include")
 target_compile_features(workbench_units PRIVATE cxx_std_17)
 target_link_libraries(workbench_units PRIVATE Threads::Threads)
 dcapi2_test_flags(workbench_units)
 add_test(NAME workbench_units COMMAND workbench_units)
 
-# Now Playing: its test talks to servers on this computer through the plugin's own socket code (examples/now-playing/np_net.hpp).
-target_include_directories(test_nowplaying PRIVATE "${PROJECT_SOURCE_DIR}/examples/now-playing" "${PROJECT_SOURCE_DIR}/examples/common")
+# Now Playing: its test talks to servers on this computer through the plugin's own socket code (examples/NowPlaying/np_net.hpp).
+target_include_directories(test_nowplaying PRIVATE "${PROJECT_SOURCE_DIR}/examples/NowPlaying" "${PROJECT_SOURCE_DIR}/examples/common")
 if(WIN32 AND NOT MSVC)
     target_link_libraries(test_nowplaying PRIVATE ws2_32)
 endif()
@@ -87,7 +87,7 @@ endif()
 # The parts of Now Playing that have no host to talk to: templates, patterns, the D-Bus encoder and reader, the parsers, the sockets
 # and the thread that asks the players. Without arguments it runs everything that needs nothing from outside.
 add_executable(nowplaying_units nowplaying_units.cpp)
-target_include_directories(nowplaying_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/now-playing" "${PROJECT_SOURCE_DIR}/examples/common" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(nowplaying_units PRIVATE "${PROJECT_SOURCE_DIR}/examples/NowPlaying" "${PROJECT_SOURCE_DIR}/examples/common" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(nowplaying_units PRIVATE cxx_std_17)
 target_link_libraries(nowplaying_units PRIVATE Threads::Threads)
 if(WIN32 AND NOT MSVC)
@@ -116,7 +116,7 @@ if(UNIX AND NOT APPLE)
             "$<TARGET_FILE:nowplaying_units>")
         # And the plugin itself, loaded by the mock host, with those players as its source.
         add_test(NAME nowplaying_mpris_plugin COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/run_mpris_test.sh" "${CMAKE_CURRENT_SOURCE_DIR}/fake_mpris.py"
-            "$<TARGET_FILE:test_nowplaying>" "${PROJECT_SOURCE_DIR}" "$<TARGET_FILE_DIR:now_playing>")
+            "$<TARGET_FILE:test_nowplaying>" "${PROJECT_SOURCE_DIR}" "$<TARGET_FILE_DIR:NowPlaying>")
         set_tests_properties(nowplaying_mpris nowplaying_mpris_plugin PROPERTIES TIMEOUT 300)
     else()
         message(STATUS "Now Playing: the MPRIS test is not registered (it needs dbus-run-session, dbus-send and python3)")

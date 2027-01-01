@@ -17,7 +17,7 @@
 
 """Refresh the files of this folder that come from the NoxDC++ source tree.
 
-The program defines the API: include/dcapi2.h is dcpp/plugins/dcapi2.h there. The C++ helpers, the example, the pack tool,
+The program defines the API: include/dcapi2.h is dcpp/plugins/dcapi2.h there. The C++ helpers, the pack tool,
 the schema of the manifest and the three documents are kept in the same tree (sdk/dcapi2, schemas, docs). This copies them
 here, so that this folder holds what the program was built and tested with.
 
@@ -29,7 +29,7 @@ here, so that this folder holds what the program was built and tested with.
 
 A file that differs from the NoxDC++ copy and has changes here that git has not committed is kept as it is (and listed as
 "kept"), so that an edit made in this folder is never lost silently; commit or discard the edit, or use --force. Files that
-exist only here (README.md, LICENSE, CMakeLists.txt, .gitignore, .gitattributes and this script) are never touched.
+belong here (README.md, LICENSE, CMakeLists.txt, .gitignore, .gitattributes, the examples and this script) are never touched.
 Exit codes: 0 done (or in sync), 1 --check found a difference, 2 some files were kept.
 """
 
@@ -45,9 +45,6 @@ HERE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 FILES = [
     ("dcpp/plugins/dcapi2.h", "include/dcapi2.h"),
     ("sdk/dcapi2/include/dcapi2.hpp", "include/dcapi2.hpp"),
-    ("sdk/dcapi2/examples/hello/CMakeLists.txt", "examples/hello/CMakeLists.txt"),
-    ("sdk/dcapi2/examples/hello/hello.cpp", "examples/hello/hello.cpp"),
-    ("sdk/dcapi2/examples/hello/info.xml", "examples/hello/info.xml"),
     ("sdk/dcapi2/tools/dcext2-pack.py", "tools/dcext2-pack.py"),
     ("schemas/dcext2.xsd", "schemas/dcext2.xsd"),
     ("docs/dcapi2-guide.md", "docs/dcapi2-guide.md"),

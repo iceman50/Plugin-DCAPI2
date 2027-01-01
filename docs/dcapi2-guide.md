@@ -396,7 +396,7 @@ subscriptions, commands, menu items and log views as RAII objects that take them
 capture state; exceptions are caught so that none reaches the host); owning copies of the packed records; and `std::string_view` for text. A typed observer,
 `host.observe<dcapi2_chat_event>(DCAPI2_EV_CHAT_IN, ...)`, is only called for events of that kind: the report that events were lost never reaches it. An untyped
 one, `host.observe(event, [](int32_t event, const void* payload) { ... })`, is called with everything, the report included, and must look at `event`. Everything
-the helpers do not wrap is reachable through `Host::table()` and `Host::session()`. See the Hello example (`examples/hello`) for a plugin that uses commands, an observer,
+the helpers do not wrap is reachable through `Host::table()` and `Host::session()`. See the Hello example (`examples/Hello`) for a plugin that uses commands, an observer,
 settings, menu items and a log tab.
 
 ## 18. Linux and the daemon

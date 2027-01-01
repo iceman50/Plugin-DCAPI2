@@ -34,7 +34,7 @@ namespace {
 struct World {
 	Mock m;
 	Hub* hub = nullptr;
-	explicit World(Options o = options("buddy-alert", "buddy_alert")) : m(std::move(o)) {
+	explicit World(Options o = options("BuddyAlert", "BuddyAlert")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 	}
@@ -265,7 +265,7 @@ TEST(hostile_names_cannot_break_the_alert) {
 }
 
 TEST(a_damaged_list_is_read_with_care) {
-	Options o = options("buddy-alert", "buddy_alert");
+	Options o = options("BuddyAlert", "BuddyAlert");
 	World w(o);
 	string list = cid(1) + "\tAlice\n";
 	list += "not a cid\tMallory\n";
@@ -376,7 +376,7 @@ TEST(sound_can_be_switched_off) {
 }
 
 TEST(a_missing_sound_file_is_reported_once_and_does_not_matter) {
-	Options o = options("buddy-alert", "buddy_alert");
+	Options o = options("BuddyAlert", "BuddyAlert");
 	o.installDir = tempDir("buddy-empty-install");            // no buddy.wav here
 	World w(o);
 	w.startOk();
@@ -411,7 +411,7 @@ TEST(lost_events_are_reported) {
 }
 
 TEST(without_hub_read_it_starts_and_says_why) {
-	Options o = options("buddy-alert", "buddy_alert");
+	Options o = options("BuddyAlert", "BuddyAlert");
 	o.deny.insert("hub.read");
 	World w(o);
 	w.startOk();
@@ -427,7 +427,7 @@ TEST(without_hub_read_it_starts_and_says_why) {
 }
 
 TEST(without_the_ui_permissions_it_still_runs) {
-	Options o = options("buddy-alert", "buddy_alert");
+	Options o = options("BuddyAlert", "BuddyAlert");
 	o.deny = { "ui.menu", "ui.view", "ui.notify" };
 	World w(o);
 	w.startOk();
@@ -452,7 +452,7 @@ TEST(without_the_ui_permissions_it_still_runs) {
 }
 
 TEST(in_the_daemon_alerts_go_to_the_system_log) {
-	Options o = options("buddy-alert", "buddy_alert");
+	Options o = options("BuddyAlert", "BuddyAlert");
 	o.ui = false;
 	World w(o);
 	w.m.setConfigRaw("buddies", cid(1) + "\tAlice\n", 's');

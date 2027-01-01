@@ -40,7 +40,7 @@ const uint64_t kT0 = 1800000000;      // a time, as the utc of a timer event
 
 struct World {
 	Mock m;
-	explicit World(Options o = options("download-butler", "download_butler")) : m(std::move(o)) {
+	explicit World(Options o = options("DownloadButler", "DownloadButler")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 	}
@@ -461,7 +461,7 @@ TEST(lost_events_are_reported) {
 }
 
 TEST(without_queue_write_it_says_so_once) {
-	auto o = options("download-butler", "download_butler");
+	auto o = options("DownloadButler", "DownloadButler");
 	o.deny.insert("queue.write");
 	World w(std::move(o));
 	w.startOk();
@@ -474,7 +474,7 @@ TEST(without_queue_write_it_says_so_once) {
 }
 
 TEST(without_queue_read_it_refuses_to_start) {
-	auto o = options("download-butler", "download_butler");
+	auto o = options("DownloadButler", "DownloadButler");
 	o.deny.insert("queue.read");
 	World w(std::move(o));
 	CHECK(w.m.start() != DCAPI2_OK);
@@ -485,7 +485,7 @@ TEST(without_queue_read_it_refuses_to_start) {
 }
 
 TEST(in_the_daemon_everything_goes_to_the_system_log) {
-	auto o = options("download-butler", "download_butler");
+	auto o = options("DownloadButler", "DownloadButler");
 	o.ui = false;
 	World w(std::move(o));
 	w.startOk();

@@ -79,7 +79,7 @@ bool urlOk(const string& url) {
 struct World {
 	Mock m;
 	uint64_t now = kT0;
-	explicit World(Options o = options("release-watcher", "release_watcher")) : m(std::move(o)) {
+	explicit World(Options o = options("ReleaseWatcher", "ReleaseWatcher")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 	}
@@ -744,7 +744,7 @@ TEST(a_check_that_never_ends_is_given_up) {
 }
 
 TEST(without_the_network_it_says_so_once) {
-	auto o = options("release-watcher", "release_watcher");
+	auto o = options("ReleaseWatcher", "ReleaseWatcher");
 	o.deny = { "http" };
 	World w(std::move(o));
 	w.startOk();
@@ -799,7 +799,7 @@ TEST(the_command) {
 }
 
 TEST(in_the_daemon_everything_goes_to_the_system_log) {
-	auto o = options("release-watcher", "release_watcher");
+	auto o = options("ReleaseWatcher", "ReleaseWatcher");
 	o.ui = false;
 	World w(std::move(o));
 	w.startOk();

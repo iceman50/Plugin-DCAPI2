@@ -5,12 +5,12 @@
 # The examples use it so that each CMakeLists.txt is a few lines, and so that all of them can be part of one build.
 #
 #     include("${DCAPI2_SDK}/cmake/dcapi2_plugin.cmake")
-#     dcapi2_add_plugin(my_plugin
-#         SOURCES my_plugin.cpp
+#     dcapi2_add_plugin(MyPlugin
+#         SOURCES MyPlugin.cpp
 #         MANIFEST info.xml
 #         FILES chime.wav)            # optional: files installed next to the plugin, as listed in the manifest
 #
-# This makes two targets: `my_plugin` (the library) and `my_plugin_dcext2` (the package, <build folder>/my_plugin.dcext2).
+# This makes two targets: `MyPlugin` (the library) and `MyPlugin_dcext2` (the package, <build folder>/MyPlugin.dcext2).
 # When the plugin's folder is the top of the build, a target called `dcext2` builds the package too.
 #
 # Variables: DCAPI2_SDK is the folder of the SDK (it has include/dcapi2.h); DCAPI2_WERROR turns warnings into errors.

@@ -49,7 +49,7 @@ struct World {
 	dcapi2_id adc = 0, nmdc = 0;
 	dcapi2_id bob = 0, carol = 0, op = 0, me = 0, oldBob = 0;
 
-	explicit World(Options o = options("workbench", "workbench")) : m(std::move(o)) {
+	explicit World(Options o = options("Workbench", "Workbench")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		adc = m.addHub("adcs://hub.example:1511", "Example", "me").id;
@@ -187,7 +187,7 @@ TEST(info_and_caps) {
 	CHECK_EQ(w.subs(), kBase);                                       // the probes gave back what they took
 	w.m.stop();
 
-	Options o = options("workbench", "workbench", "denied");
+	Options o = options("Workbench", "Workbench", "denied");
 	o.deny = { "chat.read", "http", "ui.notify" };
 	o.win32 = true;
 	World d(o);
@@ -203,7 +203,7 @@ TEST(info_and_caps) {
 }
 
 TEST(running_ext_and_log) {
-	Options o = options("workbench", "workbench");
+	Options o = options("Workbench", "Workbench");
 	o.runningPlugins = { "{82b33619-6d66-49b1-a63c-0b0b6f8b3384}" };
 	World w(o);
 	w.startOk();
@@ -617,7 +617,7 @@ TEST(the_windows_extension) {
 		CHECK_CONTAINS(w.api("native"), "dcapi2.ui.win32: not offered");
 		w.m.stop();
 	}
-	Options o = options("workbench", "workbench", "win32");
+	Options o = options("Workbench", "Workbench", "win32");
 	o.win32 = true;
 	World w(o);
 	w.startOk(DCAPI2_UIF_WIN32);
@@ -660,7 +660,7 @@ TEST(the_self_test_passes) {
 
 TEST(the_self_test_on_windows_in_the_daemon_and_without_grants) {
 	{
-		Options o = options("workbench", "workbench", "win");
+		Options o = options("Workbench", "Workbench", "win");
 		o.win32 = true;
 		World w(o);
 		w.startOk(DCAPI2_UIF_WIN32);
@@ -671,7 +671,7 @@ TEST(the_self_test_on_windows_in_the_daemon_and_without_grants) {
 		w.m.stop();
 	}
 	{
-		Options o = options("workbench", "workbench", "daemon");
+		Options o = options("Workbench", "Workbench", "daemon");
 		o.ui = false;
 		World w(o);
 		w.startOk();
@@ -684,7 +684,7 @@ TEST(the_self_test_on_windows_in_the_daemon_and_without_grants) {
 		w.m.stop();
 	}
 	{
-		Options o = options("workbench", "workbench", "bare");
+		Options o = options("Workbench", "Workbench", "bare");
 		o.deny = { "chat.read", "chat.write", "chat.intercept", "net.tap", "net.intercept", "net.udp.send", "hub.read", "hub.control",
 			"queue.read", "queue.write", "http", "core.stats", "ui.menu", "ui.view", "ui.notify", "ui.native" };
 		World w(o);
@@ -776,7 +776,7 @@ TEST(it_holds_up_under_threads) {
 }
 
 TEST(it_can_be_stopped_with_everything_open_and_started_again) {
-	Options o = options("workbench", "workbench", "restart");
+	Options o = options("Workbench", "Workbench", "restart");
 	o.win32 = true;
 	World w(o);
 	w.m.enforceNotifyLimit = false;

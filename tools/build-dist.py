@@ -223,7 +223,7 @@ def build_linux(distro, sdk, strip, static_runtime):
     packages = []
     with tarfile.open(fileobj=io.BytesIO(stream), mode="r:") as archive:
         for member in archive.getmembers():
-            if not member.isfile() or not re.fullmatch(r"[a-z0-9_-]+/[A-Za-z0-9_.-]+\.dcext2", member.name):
+            if not member.isfile() or not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\.dcext2", member.name):
                 raise DistError("unexpected entry in what the Linux build returned: %r" % member.name)
             destination = target / member.name
             destination.parent.mkdir(parents=True, exist_ok=True)

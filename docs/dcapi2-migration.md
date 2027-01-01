@@ -259,7 +259,7 @@ DCAPI2_PLUGIN(Hello, "{3f5c1b78-6a2e-4d49-9a1f-8c2b7e5d0a14}", "Hello", "1.0.0",
 ```
 
 and an `info.xml` that lists `chat.read` and `chat.write`. No `bBreak`, no interface lookups, no release: the command and the subscription take themselves
-away when the plugin stops. The complete example, with menus, a log tab and settings, is in `examples/hello` of the SDK.
+away when the plugin stops. The complete example, with menus, a log tab and settings, is in `examples/Hello` of the SDK.
 
 ## 12. The plugins of this workspace
 

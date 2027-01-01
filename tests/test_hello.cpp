@@ -27,7 +27,7 @@ namespace {
 struct W {
 	Mock m;
 	Hub* hub = nullptr;
-	explicit W(Options o = options("hello", "hello")) : m(std::move(o)) {
+	explicit W(Options o = options("Hello", "Hello")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		hub = &m.addHub("adc://hub.example.org:411", "Example Hub", "Me");

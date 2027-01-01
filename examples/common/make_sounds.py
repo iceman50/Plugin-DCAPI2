@@ -17,7 +17,7 @@
 
 """Synthesizes the two short notification sounds of the examples, so that they are made from nothing but this script.
 
-    python make_sounds.py            # writes ../buddy-alert/buddy.wav and ../download-butler/done.wav
+    python make_sounds.py            # writes ../BuddyAlert/buddy.wav and ../DownloadButler/done.wav
 
 Each is a few sine notes with a quick decay: mono, 16-bit, 22,050 Hz, about 0.4 seconds and 17 KiB. The output is the same
 on every run (no random numbers, no clock).
@@ -61,9 +61,9 @@ def write(path, notes):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     # A buddy arrives: two notes going up (E5, A5).
-    write(os.path.join(here, "..", "buddy-alert", "buddy.wav"), [(659.25, 0.16), (880.00, 0.24)])
+    write(os.path.join(here, "..", "BuddyAlert", "buddy.wav"), [(659.25, 0.16), (880.00, 0.24)])
     # A download finished: a rising triad (C5, E5, G5).
-    write(os.path.join(here, "..", "download-butler", "done.wav"), [(523.25, 0.12), (659.25, 0.12), (783.99, 0.20)])
+    write(os.path.join(here, "..", "DownloadButler", "done.wav"), [(523.25, 0.12), (659.25, 0.12), (783.99, 0.20)])
     return 0
 
 

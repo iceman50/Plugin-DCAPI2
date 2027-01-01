@@ -122,7 +122,7 @@ struct W {
 struct Rig {
 	unique_ptr<W> w;
 	explicit Rig(const string& tag = "data", bool ui = true, const string& firstLine = "Band - One\n") {
-		auto o = options("now-playing", "now_playing", tag);
+		auto o = options("NowPlaying", "NowPlaying", tag);
 		o.ui = ui;
 		w = make_unique<W>(std::move(o), firstLine);
 	}
@@ -661,7 +661,7 @@ TEST(a_web_request_on_its_way_when_the_plugin_stops_is_canceled) {
 }
 
 TEST(without_the_network_it_says_so_once) {
-	auto o = options("now-playing", "now_playing", "nonet");
+	auto o = options("NowPlaying", "NowPlaying", "nonet");
 	o.deny.insert("http");
 	W w(std::move(o));
 	w.m.setConfigRaw("sources", "listenbrainz", 's');
@@ -724,7 +724,7 @@ TEST(bad_arguments_and_things_that_are_gone) {
 
 TEST(without_permissions_it_says_so_and_carries_on) {
 	{
-		auto o = options("now-playing", "now_playing", "nochat");
+		auto o = options("NowPlaying", "NowPlaying", "nochat");
 		o.deny.insert("chat.write");
 		W w(std::move(o));
 		w.startOk();
@@ -735,7 +735,7 @@ TEST(without_permissions_it_says_so_and_carries_on) {
 		w.m.stop();
 	}
 	{
-		auto o = options("now-playing", "now_playing", "nohubs");
+		auto o = options("NowPlaying", "NowPlaying", "nohubs");
 		o.deny.insert("hub.read");
 		W w(std::move(o));
 		w.startOk();
@@ -748,7 +748,7 @@ TEST(without_permissions_it_says_so_and_carries_on) {
 		w.m.stop();
 	}
 	{
-		auto o = options("now-playing", "now_playing", "nomenu");
+		auto o = options("NowPlaying", "NowPlaying", "nomenu");
 		o.deny.insert("ui.menu");
 		o.deny.insert("ui.view");
 		o.deny.insert("ui.notify");

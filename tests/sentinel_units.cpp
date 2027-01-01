@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The parts of Hub Sentinel that need no host (examples/hub-sentinel/sentinel_core.hpp): protocol text, the lists a user writes or
+// The parts of Hub Sentinel that need no host (examples/HubSentinel/sentinel_core.hpp): protocol text, the lists a user writes or
 // downloads, magnet links, the flood counter and the quarantine. Ends with random input into every parser.
 
 #include "sentinel_core.hpp"

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The manifest of the Now Playing example. dcext2-pack.py adds the <Plugin> elements (one per binary it is given)
+	and the <Files> element (one per extra file); everything else is written here.
+-->
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{7d0d0254-7a2a-47e5-aaf7-7cfe11045fce}</UUID>
+	<Name>Now Playing</Name>
+	<Version>1.00</Version>
+	<Author>NoxDC++</Author>
+	<Description>Tells a chat what you are listening to, on Windows and on Linux, whatever plays it.
+
+Type /np in a hub (or a private chat) and the line you have set up is sent there: "NP: Artist - Title (Album) [=====|----] 1:12/3:45". /np me shows you what it would say. /np status tells what each source found, /np players lists every player it sees, /np source pins one source. /np auto on announces every new track in that hub (it is off in every hub until you say so, waits until the track has played a while, and speaks at most once a minute and 30 times an hour). /np private on shares nothing at all until you turn it off. /np history and /np stats look back over this session. The menus do the same: the Plugins menu, a hub's menu and a user's menu.
+
+Where the track comes from, in the order you choose: Winamp and the windows of foobar2000, VLC, MPC, mpv, PotPlayer and Spotify (Windows); MPRIS, the standard of the players on Linux (Spotify, VLC, Rhythmbox, Strawberry, Clementine, mpv, Audacious, Elisa, ...); VLC's web interface; MPD; a text file that some other program keeps up to date; and what ListenBrainz or Last.fm say you are listening to now, for a player on another computer or a phone.
+
+Privacy: browsers are left out unless you say otherwise (what a tab plays is not what you chose to share), words you list are never shared, and nothing is sent anywhere you did not ask for. It reads the title bars of windows and talks to your own computer (127.0.0.1) only for VLC and MPD, and on Linux to your session bus. The web is used only if you enter a ListenBrainz or Last.fm name, and only to those two hosts, to ask what is playing. Passwords of VLC and MPD go to your own computer and nowhere else.
+
+It asks to write in chat (chat.write: for /np and the announcements you turned on), to see your hubs (hub.read), to add menu items (ui.menu), a tab (ui.view) and notifications (ui.notify), and to use the network (http) for api.listenbrainz.org and ws.audioscrobbler.com. It cannot read what is said in chat or change anything else.</Description>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
+	<Ui>optional</Ui>
+	<Capabilities>
+		<Capability>chat.write</Capability>
+		<Capability>hub.read</Capability>
+		<Capability>ui.menu</Capability>
+		<Capability>ui.view</Capability>
+		<Capability>ui.notify</Capability>
+		<Capability>http</Capability>
+	</Capabilities>
+	<HttpHosts>
+		<Host>api.listenbrainz.org</Host>
+		<Host>ws.audioscrobbler.com</Host>
+	</HttpHosts>
+	<Settings>
+		<Setting Key="template" Type="string" Label="What /np says" Help="{artist} {title} {album} {genre} {year} {track} {player} {source} {state} {elapsed} {remaining} {length} {percent} {bitrate} {bar} (a progress bar; {bar:20} is 20 cells wide). [ ... ] is left out when a value inside it is empty. {title:30} cuts to 30 characters. A line that would begin like a command (/ ! + # . ~ -) gets NP: in front." Default="NP: [{artist} - ]{title}[ ({album})][ {bar} {elapsed}/{length}]"/>
+		<Setting Key="announce_template" Type="string" Label="What an automatic announcement says" Help="The same words. A shorter line suits something that speaks by itself." Default="NP: [{artist} - ]{title}[ ({album})]"/>
+		<Setting Key="bar_style" Type="choice" Label="Progress bar" Default="ascii">
+			<Choice Value="ascii" Label="[----|-----]"/>
+			<Choice Value="blocks" Label="Blocks"/>
+			<Choice Value="dots" Label="A dot on a line"/>
+		</Setting>
+		<Setting Key="sources" Type="string" Label="Sources, most preferred first" Help="Any of: mpris (Linux), winamp and windows (Windows), vlc, mpd, file, listenbrainz, lastfm, separated by commas. The one that says it is playing wins; the first in this list wins a tie. Empty means all of them." Default="mpris, winamp, windows, vlc, mpd, file, listenbrainz, lastfm"/>
+		<Setting Key="source" Type="string" Label="Use only this source" Help="Empty: use all of the above. /np source id and /np source auto set this." Default=""/>
+		<Setting Key="ignore_players" Type="string" Label="Players to leave out" Help="Program names, separated by commas (spotify, firefox, vlc). /np players shows the names." Default=""/>
+		<Setting Key="browsers" Type="bool" Label="Include what browsers play" Help="Off: Firefox, Chrome, Edge and the other browsers are left out, so a video in a tab is not announced." Default="0"/>
+		<Setting Key="hide" Type="string" Label="Never share anything containing" Help="Words or phrases, separated by commas, looked for in the artist, title, album and genre ignoring case. =word matches whole words only. The track is shown to you, and never sent." Default=""/>
+		<Setting Key="private" Type="bool" Label="Private mode" Help="On: nothing is shared by /np or automatically. /np private on and /np private off set this." Default="0"/>
+		<Setting Key="interval" Type="int" Label="Look every (seconds)" Help="How often the players are asked." Min="1" Max="30" Default="2"/>
+		<Setting Key="history" Type="bool" Label="Write the tracks you play to the Now Playing tab" Default="1"/>
+		<Setting Key="notify" Type="bool" Label="Show a notification when a new track starts" Default="0"/>
+		<Setting Key="auto_after" Type="int" Label="Announce a track after it has played (seconds)" Help="For the hubs where /np auto is on. A track you skip past is never announced." Min="3" Max="120" Default="10"/>
+		<Setting Key="auto_gap" Type="int" Label="At least this long between announcements in a hub (seconds)" Help="Never more than 30 an hour, whatever this says." Min="10" Max="3600" Default="60"/>
+		<Setting Key="auto_me" Type="bool" Label="Announce as an action (/me)" Default="0"/>
+		<Setting Key="vlc_port" Type="int" Label="VLC web interface: port" Help="VLC: Tools, Preferences, All, Interface, Main interfaces: tick Web, and set the password under Lua. The address is always this computer (127.0.0.1)." Min="1" Max="65535" Default="8080"/>
+		<Setting Key="vlc_password" Type="password" Label="VLC web interface: password" Help="Empty: VLC is not asked. The password is sent to 127.0.0.1 only." Default=""/>
+		<Setting Key="mpd_port" Type="int" Label="MPD: port" Help="Asked on this computer (127.0.0.1). 0 turns MPD off." Min="0" Max="65535" Default="6600"/>
+		<Setting Key="mpd_password" Type="password" Label="MPD: password" Help="Only if your MPD asks for one. Sent to 127.0.0.1 only." Default=""/>
+		<Setting Key="file_path" Type="path" Label="Text file with the track" Help="A file that another program rewrites with the song (OBS and many players can). The first line is read. Keep it on this computer: a file on a network share is refused, and a mapped network drive that is not answering can make the plugin wait. Empty: not used." Default=""/>
+		<Setting Key="file_pattern" Type="string" Label="How a line of that file is read" Help="{track} is Artist - Title; or write the form, such as Now playing: {title} by {artist}. {any} skips text." Default="{track}"/>
+		<Setting Key="title_rules" Type="string" Label="Window titles of other players (Windows)" Help="program.exe = pattern, separated by ; for example: musicbee.exe = {title} - {artist} - MusicBee. {track} is Artist - Title; {any} skips text." Default=""/>
+		<Setting Key="listenbrainz_user" Type="string" Label="ListenBrainz user name" Help="For a player somewhere else that sends its listens to ListenBrainz. Asks api.listenbrainz.org what that user is listening to now." Default=""/>
+		<Setting Key="lastfm_user" Type="string" Label="Last.fm user name" Help="Asks ws.audioscrobbler.com what that user is listening to now. Needs the key below." Default=""/>
+		<Setting Key="lastfm_key" Type="password" Label="Last.fm API key" Help="A key of your own from last.fm/api (it is free). It is sent to ws.audioscrobbler.com in the request, and nowhere else." Default=""/>
+		<Setting Key="scrobble_interval" Type="int" Label="Ask those services every (seconds)" Help="They ask to be asked politely." Min="20" Max="600" Default="30"/>
+	</Settings>
+</dcext2>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The manifest of the Stats Logger example. dcext2-pack.py adds the <Plugin> elements (one per binary it is given)
+	and the <Files> element (one per extra file); everything else is written here.
+-->
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{45e5b0f1-bdf3-4b87-a5bd-353a55b5d47f}</UUID>
+	<Name>Stats Logger</Name>
+	<Version>1.00</Version>
+	<Author>NoxDC++</Author>
+	<Description>Keeps a history of how the client is doing, and tells you how it is doing when asked.
+
+Every minute (or every few) it adds a line of numbers to a spreadsheet file in the plugin's data folder, one file for each month (stats-YYYY-MM.csv): speeds, totals, hubs, slots, queue, share. Months older than the number you set are deleted, and nothing else is. It works in the daemon too.
+
+/statslog shows the current numbers to you alone, in the chat you typed it in. /statslog share sends a short version to that chat or private chat, and only when you type it. /statslog file tells you where the history is.
+
+It asks to read the statistics (core.stats) and to write in chat (chat.write: for the two commands). It cannot see what is said in chat, change the queue or use the network.</Description>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
+	<Ui>none</Ui>
+	<Capabilities>
+		<Capability>core.stats</Capability>
+		<Capability>chat.write</Capability>
+	</Capabilities>
+	<Settings>
+		<Setting Key="enabled" Type="bool" Label="Write the history file" Help="Off: nothing is written (the /statslog command still works)." Default="1"/>
+		<Setting Key="interval" Type="int" Label="Minutes between lines" Min="1" Max="60" Default="1"/>
+		<Setting Key="keep_months" Type="int" Label="Keep the history of this many months" Help="The current month and the ones before it. Older files named stats-YYYY-MM.csv are deleted. 0 means keep everything." Min="0" Max="120" Default="12"/>
+	</Settings>
+</dcext2>

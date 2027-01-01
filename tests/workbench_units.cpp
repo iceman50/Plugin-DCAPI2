@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The parts of the DCAPI2 Workbench that need no host (examples/workbench/wb_core.hpp): the words of a command, numbers, the
+// The parts of the DCAPI2 Workbench that need no host (examples/Workbench/wb_core.hpp): the words of a command, numbers, the
 // events and the lines that describe them. Every record is described at every size from nothing to whole, each in a buffer of
 // exactly that size, so that a sanitizer sees a read past what the size covers. Ends with random input.
 

@@ -5,8 +5,8 @@
 #     cmake -S . -B build
 #     cmake --build build --config Release --target dcext2_all
 #
-# The packages are build/examples/<example>/<name>.dcext2 (the Hello example's is build/examples/hello/hello.dcext2). One example
-# can be built alone: --target dcext2 is Hello, and --target <name>_dcext2 any of the others (buddy_alert_dcext2, ...).
+# The packages are build/examples/<example>/<name>.dcext2 (the Hello example's is build/examples/Hello/Hello.dcext2). One example
+# can be built alone: --target dcext2 is Hello, and --target <name>_dcext2 any of the others (BuddyAlert_dcext2, ...).
 #
 # A plugin of your own is built from its own folder, the way the examples are (cmake -S <its folder> -B <a build folder>); the
 # examples other than Hello show how to do that with cmake/dcapi2_plugin.cmake in a few lines. A folder two levels below this
@@ -18,11 +18,11 @@ cmake_minimum_required(VERSION 3.16)
 project(plugin_dcapi2 LANGUAGES CXX)
 
 # Hello builds on its own, with nothing but the header: it is the smallest plugin there is.
-add_subdirectory(examples/hello)
+add_subdirectory(examples/Hello)
 
 # The others share cmake/dcapi2_plugin.cmake and the helpers in examples/common.
-foreach(example IN ITEMS buddy-alert chat-highlighter chat-filter download-butler stats-logger release-watcher wire-tap now-playing
-    hub-sentinel workbench)
+foreach(example IN ITEMS BuddyAlert ChatHighlighter ChatFilter DownloadButler StatsLogger ReleaseWatcher WireTap NowPlaying
+    HubSentinel Workbench)
     add_subdirectory(examples/${example})
 endforeach()
 

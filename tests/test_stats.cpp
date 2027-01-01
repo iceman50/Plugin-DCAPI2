@@ -67,7 +67,7 @@ struct W {
 	Mock m;
 	Hub* hub = nullptr;
 	string dir;
-	explicit W(Options o = options("stats-logger", "stats_logger")) : m(std::move(o)) {
+	explicit W(Options o = options("StatsLogger", "StatsLogger")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		hub = &m.addHub("adc://hub.example.org:411", "Example Hub", "Me");
@@ -86,7 +86,7 @@ struct Held {
 	string dir;
 	unique_ptr<W> w;
 	explicit Held(const string& tag = "data", bool ui = true, const string& suffix = "") {
-		auto o = options("stats-logger", "stats_logger", tag);
+		auto o = options("StatsLogger", "StatsLogger", tag);
 		if(!suffix.empty()) { o.dataDir.pop_back(); o.dataDir += "-" + suffix + "/"; fs::remove_all(P(o.dataDir)); fs::create_directories(P(o.dataDir)); }
 		o.ui = ui;
 		dir = o.dataDir;
@@ -364,7 +364,7 @@ TEST(bad_arguments_and_a_hub_that_left) {
 
 TEST(without_permissions_it_says_so_and_carries_on) {
 	{
-		auto o = options("stats-logger", "stats_logger", "nostats");
+		auto o = options("StatsLogger", "StatsLogger", "nostats");
 		o.deny.insert("core.stats");
 		const auto dir = o.dataDir;
 		W w(std::move(o));
@@ -380,7 +380,7 @@ TEST(without_permissions_it_says_so_and_carries_on) {
 		w.m.stop();
 	}
 	{
-		auto o = options("stats-logger", "stats_logger", "nochat");
+		auto o = options("StatsLogger", "StatsLogger", "nochat");
 		o.deny.insert("chat.write");
 		const auto dir = o.dataDir;
 		W w(std::move(o));

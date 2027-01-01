@@ -21,7 +21,7 @@ where each part of the old interface went.
 | --- | --- |
 | `include/dcapi2.h` | The API: C99 and C++, no dependencies beyond `<stddef.h>` and `<stdint.h>`. The reference of every call is in its comments. |
 | `include/dcapi2.hpp` | Optional C++17 helpers: the three exports from a class, RAII subscriptions, commands, menu items and log tabs, `std::function` callbacks, `std::string_view`. |
-| `examples/hello/` | A complete small plugin: a command, an observer, settings, menu items, a log tab and a notification. `hello.cpp`, `info.xml` (the manifest) and a `CMakeLists.txt` that also packs it. |
+| `examples/Hello/` | A complete small plugin: a command, an observer, settings, menu items, a log tab and a notification. `Hello.cpp`, `info.xml` (the manifest) and a `CMakeLists.txt` that also packs it. |
 | `examples/` (the rest) | Eight plugins that each do one useful job: Buddy Alert, Chat Highlighter, Chat Filter, Download Butler, Stats Logger, Release Watcher, Wire Tap and Now Playing. Two that use every part of the API: Hub Sentinel (a toolkit for hub operators) and the DCAPI2 Workbench (every call of the host table from a command, and a self-test of the host). [examples/README.md](examples/README.md) says what each does and shows, and what has and has not been checked. |
 | `examples/common/` | Helpers they share: text from strangers (`plugin_util.hpp`), settings snapshots and notifications (`plugin_support.hpp`), a strict JSON reader (`mini_json.hpp`). |
 | `cmake/` | `dcapi2_plugin.cmake` (`dcapi2_add_plugin`: the library, its flags and the `.dcext2` target) and `dcapi2_exports.map` (only the three entry points leave a Linux library). |
@@ -59,7 +59,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target dcext2
 ```
 
-`build/examples/hello/hello.dcext2` is the package. `--target dcext2_all` builds the packages of all eleven examples instead (`build/examples/<folder>/<name>.dcext2`). (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
+`build/examples/Hello/Hello.dcext2` is the package. `--target dcext2_all` builds the packages of all eleven examples instead (`build/examples/<folder>/<name>.dcext2`). (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
 take the configuration from `CMAKE_BUILD_TYPE` and ignore `--config`.)
 
 Install it in NoxDC++ with **File > Plugins > Add**, or open the file (on Windows, with the program registered for `.dcext2` on the Advanced settings page,
@@ -95,9 +95,9 @@ arm64) that uses the platform's normal C calling convention, which every compile
 
 | Compiler | Tried |
 | --- | --- |
-| MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. `hello` builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs `hello`. The ten other examples also build at `/W4 /WX /permissive-` (with `/MT` only) and pass their tests on a stand-in for the host ([what has been checked](examples/README.md#what-has-been-checked-and-what-has-not)). |
+| MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. `Hello` builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs `Hello`. The ten other examples also build at `/W4 /WX /permissive-` (with `/MT` only) and pass their tests on a stand-in for the host ([what has been checked](examples/README.md#what-has-been-checked-and-what-has-not)). |
 | MinGW-w64 GCC 13 | Yes. This is the compiler the program itself is built with. The ten other examples are built with it, too. |
-| GCC 14 on Linux | Yes, `hello` and the ten others. |
+| GCC 14 on Linux | Yes, `Hello` and the ten others. |
 | Clang (clang-cl, LLVM MinGW, Linux) | No. It follows the same ABI, so it should work; build the example with it first. |
 
 Only x64 has been run so far. The format accepts arm64 libraries, but none has been tried.
@@ -113,10 +113,10 @@ Only x64 has been run so far. The format accepts arm64 libraries, but none has b
 
 ## Your own plugin
 
-1. **Copy `examples/hello`** to a folder of your own and build that folder on its own, as the example is built (`cmake -S <folder> -B <build folder>`). Inside this repository a
+1. **Copy `examples/Hello`** to a folder of your own and build that folder on its own, as the example is built (`cmake -S <folder> -B <build folder>`). Inside this repository a
    folder two levels down (`plugins/<name>/`) finds `include/` and `tools/` by itself; anywhere else, for example in a repository of its own, give CMake
-   `-DDCAPI2_SDK=<path of this folder>`. The example's targets are called `hello` and `dcext2`, so do not add two copies of it to one CMake build.
-2. **Give the plugin a new UUID** (the identity of the plugin: two plugins must never share one), a name and a version, in `hello.cpp` (the `DCAPI2_PLUGIN` line at the
+   `-DDCAPI2_SDK=<path of this folder>`. The example's targets are called `Hello` and `dcext2`, so do not add two copies of it to one CMake build.
+2. **Give the plugin a new UUID** (the identity of the plugin: two plugins must never share one), a name and a version, in `Hello.cpp` (the `DCAPI2_PLUGIN` line at the
    end) and in `info.xml`. The two must agree: the program refuses a library whose UUID or version differs from the manifest's.
 3. **List what it needs.** Every capability the plugin uses goes in the `<Capabilities>` of `info.xml` and in the capability mask of `DCAPI2_PLUGIN` (the mask may
    not ask for more than the manifest does). The calls say which one they need in `dcapi2.h`; the guide has a table. Ask for as little as you can: the user sees the
@@ -130,8 +130,8 @@ Only x64 has been run so far. The format accepts arm64 libraries, but none has b
 
 ```text
 python tools/dcext2-pack.py --manifest info.xml \
-    --binary pe-x64=build-win/hello.dll --binary elf-x64=build-linux/hello.so \
-    --file icons/hello.png -o hello.dcext2
+    --binary pe-x64=build-win/Hello.dll --binary elf-x64=build-linux/Hello.so \
+    --file icons/Hello.png -o Hello.dcext2
 python tools/dcext2-pack.py --manifest info.xml --check       # only checks the manifest
 ```
 
@@ -210,7 +210,7 @@ offers. Optional extensions (`dcapi2.ui`, `dcapi2.ui.win32`) have versions of th
 
 ## Keeping it up to date
 
-The program defines the API: `include/dcapi2.h` is `dcpp/plugins/dcapi2.h` in the NoxDC++ source tree, and the C++ helpers, the example, the pack tool, the schema and the
+The program defines the API: `include/dcapi2.h` is `dcpp/plugins/dcapi2.h` in the NoxDC++ source tree, and the C++ helpers, the pack tool, the schema and the
 three documents are kept there too (`sdk/dcapi2`, `schemas`, `docs`). Those files are copies. Change them in the NoxDC++ tree, so that the program is built and tested with
 what you ship, and refresh this folder:
 
@@ -219,7 +219,7 @@ python tools/sync-from-nox.py --check      # what differs; changes nothing
 python tools/sync-from-nox.py              # copy what differs
 ```
 
-The ten examples after `hello`, `examples/common/`, `cmake/` and `tests/` exist only in this repository: the tool does not know them. The tool looks for the NoxDC++ source in `../NoxDCPlusPlus-Source`; `--nox <folder>` names another. A file that has changes here that git has not committed is kept as it is
+The examples, `examples/common/`, `cmake/` and `tests/` belong to this repository: the tool does not touch them. (NoxDC++ has a `hello` example of its own, which `Hello` comes from.) The tool looks for the NoxDC++ source in `../NoxDCPlusPlus-Source`; `--nox <folder>` names another. A file that has changes here that git has not committed is kept as it is
 (commit or discard the change, or use `--force`), so an edit made in this folder is never lost silently. `README.md`, `LICENSE`, `CMakeLists.txt` and the other files that
 exist only here are never touched.
 

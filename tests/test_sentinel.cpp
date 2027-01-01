@@ -48,7 +48,7 @@ struct World {
 	dcapi2_id adc = 0, nmdc = 0;
 	dcapi2_id bob = 0, carol = 0, op = 0, me = 0, oldBob = 0;
 
-	explicit World(Options o = options("hub-sentinel", "hub_sentinel")) : m(std::move(o)) {
+	explicit World(Options o = options("HubSentinel", "HubSentinel")) : m(std::move(o)) {
 		string error;
 		if(!m.load(error)) { cerr << "load failed: " << error << "\n"; exit(3); }
 		adc = m.addHub("adcs://hub.example:1511", "Example", "me").id;
@@ -234,7 +234,7 @@ TEST(blocked_words_unless_chat_filter_runs) {
 		w.m.stop();
 	}
 	{
-		auto o = options("hub-sentinel", "hub_sentinel", "cf");
+		auto o = options("HubSentinel", "HubSentinel", "cf");
 		o.runningPlugins = { "{82B33619-6D66-49B1-A63C-0B0B6F8B3384}" };
 		World w(std::move(o));
 		w.startOk();
@@ -386,7 +386,7 @@ TEST(watched_nicks_are_marked) {
 }
 
 TEST(watched_people_coming_online_notify_sound_and_flash) {
-	auto o = options("hub-sentinel", "hub_sentinel", "win");
+	auto o = options("HubSentinel", "HubSentinel", "win");
 	o.win32 = true;
 	World w(std::move(o));
 	w.startOk(DCAPI2_UIF_WIN32);
@@ -932,7 +932,7 @@ TEST(lost_events_are_told_once_a_minute) {
 }
 
 TEST(the_daemon_has_no_window_but_works) {
-	auto o = options("hub-sentinel", "hub_sentinel", "daemon");
+	auto o = options("HubSentinel", "HubSentinel", "daemon");
 	o.ui = false;
 	World w(std::move(o));
 	CHECK_EQ(w.m.start(), DCAPI2_OK);
@@ -956,7 +956,7 @@ TEST(the_daemon_has_no_window_but_works) {
 }
 
 TEST(what_is_not_granted_is_done_without) {
-	auto o = options("hub-sentinel", "hub_sentinel", "denied");
+	auto o = options("HubSentinel", "HubSentinel", "denied");
 	o.deny = { "chat.intercept", "net.tap", "net.intercept", "net.udp.send", "hub.control", "queue.write", "http", "core.stats", "ui.native", "ui.notify" };
 	o.win32 = true;
 	World w(std::move(o));
@@ -1016,7 +1016,7 @@ TEST(hostile_text_is_made_safe) {
 }
 
 TEST(it_holds_up_under_threads) {
-	auto o = options("hub-sentinel", "hub_sentinel", "threads");
+	auto o = options("HubSentinel", "HubSentinel", "threads");
 	o.win32 = true;
 	World w(std::move(o));
 	w.startOk(DCAPI2_UIF_WIN32);
@@ -1084,7 +1084,7 @@ TEST(it_holds_up_under_threads) {
 }
 
 TEST(it_can_be_stopped_and_started_again) {
-	auto o = options("hub-sentinel", "hub_sentinel", "rounds");
+	auto o = options("HubSentinel", "HubSentinel", "rounds");
 	o.win32 = true;
 	World w(std::move(o));
 	// Each start has a new allowance of notifications in the plugin, while the mock counts the plugin's calls across them all.
