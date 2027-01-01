@@ -157,7 +157,7 @@ The `bBreak` of a hook ("do not call the others") is `DCAPI2_CONSUME` of an inte
   carries on. In the manifest `Ui` says `none`, `optional` or `required`.
 - The program shows the plugin's name with what it opens: "Plugin: title" for a tab, "Plugin: title" for a notification, a submenu per plugin when several have items.
 - On Linux there are the same menus, tabs, notices and settings dialogs. There is no native window extension there yet.
-- The old "Plugin repository" link and menu item are gone.
+- The old "Plugin repository" link and menu item are gone. Instead a program can have a plugin browser, which installs from lists of plugins that anyone can publish (the guide, section 19).
 - The `.dcext2` file type opens the installer. On Windows the program can register itself for it.
 
 ## 9. Packaging
@@ -178,7 +178,7 @@ The library must say the same UUID and version in `describe` as the manifest, an
 
 These are the places where a port can behave differently from the old plugin without a compiler telling it so.
 
-1. **Install source.** Plugins install only from `.dcext2` packages. There is no loose-library load.
+1. **Install source.** Plugins install only from `.dcext2` packages. There is no loose-library load. A package comes from a file, or from a list in the plugin browser.
 2. **Consent.** The user sees the abilities, can refuse any, and what is refused is denied at the call (`DCAPI2_E_DENIED`). A plugin has to cope with a refusal.
 3. **Observers see the original event**, before the interceptors act on it, and later. Messages the plugin sends through the API (`chat_send`, `pm_send`, `hub_send_raw`,
    `peer_send`, `udp_send`) skip the interceptors (no loops), but observers see them.

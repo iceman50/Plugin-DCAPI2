@@ -11,7 +11,8 @@ Contents: [1 What a plugin is](#1-what-a-plugin-is) - [2 Lifecycle](#2-lifecycle
 [8 Hubs, users and chat](#8-hubs-users-and-chat) - [9 Peer connections and UDP](#9-peer-connections-and-udp) -
 [10 The download queue](#10-the-download-queue) - [11 HTTP](#11-http) - [12 Statistics and host information](#12-statistics-and-host-information) -
 [13 The user interface](#13-the-user-interface) - [14 Security model](#14-security-model) - [15 Limits](#15-limits) -
-[16 Versions and compatibility](#16-versions-and-compatibility) - [17 The C++ helpers](#17-the-c-helpers) - [18 Linux and the daemon](#18-linux-and-the-daemon)
+[16 Versions and compatibility](#16-versions-and-compatibility) - [17 The C++ helpers](#17-the-c-helpers) - [18 Linux and the daemon](#18-linux-and-the-daemon) -
+[19 Publishing a plugin](#19-publishing-a-plugin)
 
 ## 1. What a plugin is
 
@@ -29,7 +30,7 @@ call in that table takes the plugin's `dcapi2_session*` as its first argument. T
 is calling: it selects the plugin's capabilities, its settings, its limits and the things it registered.
 
 The plugin is shipped as a `.dcext2` package: a ZIP file with an `info.xml` manifest and the library for each platform. The
-user installs it from the file; the host shows what the plugin asks to be allowed to do
+user installs it from the file, or from a list of plugins on the web ([section 19](#19-publishing-a-plugin)); the host shows what the plugin asks to be allowed to do
 before anything of it runs.
 
 ## 2. Lifecycle
@@ -406,3 +407,56 @@ settings, menu items and a log tab.
   for Linux yet (`DCAPI2_UIF_QT6` is reserved), so a plugin that needs one must work without it.
 - A daemon has no interface: `extension("dcapi2.ui")` returns NULL and `host_info.flags` has `DCAPI2_HOSTF_DAEMON`. Plugins that only use chat, hubs,
   the queue, HTTP and settings run there unchanged; a plugin must carry on when the extension is absent.
+
+## 19. Publishing a plugin
+
+Give people the `.dcext2` file, and they install it from there. Or publish a list of your plugins: people add its address once in the plugin browser of
+their program, and from then on see your plugins there, can install them, and see when there is a later version.
+
+A list is one file, `plugins.xml`, on a server with `https://`. The tool makes it from the packages:
+
+```text
+python tools/make-plugin-list.py --name "My plugins" --website https://example.org/ \
+    --download https://example.org/plugins/ dist/*.dcext2
+```
+
+`--download` is where the packages are, without the name of the file. Put `plugins.xml` and the packages on the server, and give people the address of `plugins.xml`.
+With the releases of a project on GitHub, `--download https://github.com/NAME/PROJECT/releases/download/TAG/` and both as files of the release do; people can then
+give the address of the project (`https://github.com/NAME/PROJECT`), which stands for `releases/latest/download/plugins.xml`.
+
+```xml
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<PluginList Format="1">
+	<Name>My plugins</Name>
+	<Date>2027-01-01</Date>
+	<Website>https://example.org/</Website>
+	<Plugin>
+		<UUID>{3f5c1b78-6a2e-4d49-9a1f-8c2b7e5d0a14}</UUID>
+		<Name>Hello</Name>
+		<Version>1.0.0</Version>
+		<ApiVersion>2.0</ApiVersion>
+		<Author>You</Author>
+		<Description>Says hello.</Description>
+		<Website>https://example.org/hello</Website>
+		<Capabilities>
+			<Capability>chat.write</Capability>
+		</Capabilities>
+		<Platforms>
+			<Platform>elf-x64</Platform>
+			<Platform>pe-x64</Platform>
+		</Platforms>
+		<Package Size="97413" SHA256="(64 hexadecimal digits)">https://example.org/plugins/hello.dcext2</Package>
+	</Plugin>
+</PluginList>
+```
+
+What to know of it:
+
+- **The list is a preview; the package is what counts.** The program downloads the package when the user asks for it, and refuses it when its size or its SHA-256 is not that of the
+  list, when it is another plugin or version than the list says, or when it asks for a capability that the list does not have. Then the user sees the same window as for a file,
+  and decides there. So make the list again whenever a package changes, and give each change a version of its own.
+- **An update** is a later `<Version>` of a plugin that is installed. The browser says so in the list; nothing is updated by itself.
+- An entry that is not valid is left out, and the user is told how many were. A list has at most 2 MiB and 2000 plugins, and a package at most 128 MiB.
+- Addresses are `https://` only, and so is every address that a server sends the program on to.
+- **Nobody has checked your list for the user**, and the program says so when it is added and for as long as it is shown. A program can come with a list of its choice
+  that is signed, and take it only with that signature. The list of the plugins of this SDK is signed that way, with a key that only its author has.

@@ -26,6 +26,7 @@ where each part of the old interface went.
 | `examples/common/` | Helpers they share: text from strangers (`plugin_util.hpp`), settings snapshots and notifications (`plugin_support.hpp`), a strict JSON reader (`mini_json.hpp`). |
 | `cmake/` | `dcapi2_plugin.cmake` (`dcapi2_add_plugin`: the library, its flags and the `.dcext2` target) and `dcapi2_exports.map` (only the three entry points leave a Linux library). |
 | `tools/dcext2-pack.py` | Builds a `.dcext2` from a manifest and the libraries, checking what the program checks at install. `--check` validates a manifest without packing anything. |
+| `tools/make-plugin-list.py` | Makes `plugins.xml`, a list of plugins that programs can show and install from, out of packages ([the guide, section 19](docs/dcapi2-guide.md#19-publishing-a-plugin)). |
 | `tests/` | The tests of the examples: a stand-in for the host that loads each plugin's real library, one suite per plugin, and a suite for the shared helpers. `-DDCAPI2_BUILD_TESTS=ON`, then `ctest` ([tests/README.md](tests/README.md)). |
 | `tools/build-dist.py` | Builds every plugin for Windows (MinGW-w64) and Linux (WSL), packs each with both libraries into one `.dcext2`, and wraps the SDK and the packages in `dist/` and a zip ([Building a distribution](#building-a-distribution)). |
 | `schemas/dcext2.xsd` | The schema of the manifest (`info.xml`). |
@@ -85,6 +86,20 @@ from the machine). `dist/` and `build/` are ignored by git. The Windows librarie
 (the glibc and `GLIBCXX` versions) is read from the libraries and written to `BUILD-INFO.txt`, and the floor depends on the machine that built them: a library built on a newer distribution can need a newer glibc.
 [The guide](docs/dcapi2-guide.md) asks for the runtime to be linked in on Linux; `--static-runtime` does that, but a static `libstdc++` brings the glibc symbols of its own version along (2.38 on Debian 13),
 so use it on the oldest distribution you mean to support.
+
+## Publishing plugins
+
+A program can show the plugins of a list on the web, and install and update them from there. Anyone can publish one: `tools/make-plugin-list.py` makes
+it from packages, and people give its address to their program ([the guide, section 19](docs/dcapi2-guide.md#19-publishing-a-plugin)).
+
+This repository has a list too, with the plugins of its latest release. It is signed, so that a program which comes with it can tell that nobody has changed it: its address and its public
+key are in `tools/make-plugin-list.py`. For a release, after `build-dist.py`:
+
+```text
+python tools/make-plugin-list.py --official v1.01 --key plugins-key.pem      # the tag of the release, and the key that signs
+```
+
+It makes `dist/dcapi2-sdk-<API version>/plugins/plugins.xml`. Put it into that release with the packages. It has to be made again when any of them changes.
 
 ## Compilers and runtimes
 
