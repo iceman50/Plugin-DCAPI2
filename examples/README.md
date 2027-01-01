@@ -14,7 +14,7 @@ Every plugin has a header comment that says what it shows of the API and why it 
 | [`ChatHighlighter`](ChatHighlighter/) | Makes your names and keywords stand out in chat; turns a pasted TTH into a magnet link, `#123` into an issue link, and (if you like) `:fire:` into an emoji. | The decorate interceptor: it changes only what is shown, never what is sent or stored. It runs on someone else's thread, so it reads its settings in a pointer copy and calls nothing. | `chat.intercept`, `hub.read` |
 | [`ChatFilter`](ChatFilter/) | Hides messages that contain words you list, covers words with asterisks, hides repeats and floods, and records everything it hid in a tab. `/chatfilter pause\|resume\|status\|clear`. | Interceptors that drop or rewrite a message (`PASS`, `CONSUME`, `REPLACE`), linear-time matching of text that strangers wrote, bounds on everything it remembers. | `chat.intercept`, `hub.read`, `ui.view`, `ui.notify` |
 | [`DownloadButler`](DownloadButler/) | Gives each download a priority by file type or size, tells you once when downloads finish, and tells you about one that has stopped moving. `/butler status\|rules`. | The queue events and `queue_set_priority`, respecting a priority the user chose, summarizing ten thousand events in a few lines. | `queue.read`, `queue.write`, `ui.view`, `ui.notify` |
-| [`StatsLogger`](StatsLogger/) | Appends a line of the client's numbers to a CSV file once a minute (one file a month, old months deleted). `/statslog` shows the numbers to you; `/statslog share` sends them to the chat, only when you ask. | `core_stats`, timers that carry the time, the plugin's own data folder, `chat_local` against `chat_send`. Works without a window, in `noxdcppd`. | `core.stats`, `chat.write` |
+| [`StatsLogger`](StatsLogger/) | Appends a line of the client's numbers to a CSV file once a minute (one file a month, old months deleted). `/statslog` shows the numbers to you; `/statslog share` sends them to the chat, only when you ask. | `core_stats`, timers that carry the time, the plugin's own data folder, `chat_local` against `chat_send`. Works without a window, in a daemon. | `core.stats`, `chat.write` |
 | [`ReleaseWatcher`](ReleaseWatcher/) | Looks at the releases of up to five GitHub repositories and tells you when there is a new one. `/releases check\|status`. | `http_get` (HTTPS, GET only, hosts listed in the manifest), reading JSON that came from outside with limits, remembering what was seen across restarts, a polite use of someone else's rate limit. | `http`, `ui.view`, `ui.notify` |
 | [`WireTap`](WireTap/) | Shows the protocol lines your client sends and receives, in a tab. Off until you start it; stops by itself. `/wiretap on\|off\|status`. | The network tap: one observer for each kind of line, the host cutting lines before they are queued, redaction by the host, rate limits, and how to be careful with something this revealing. | `net.tap`, `ui.view`, `ui.menu` |
 | [`NowPlaying`](NowPlaying/) | Tells the chat what you are listening to, on Windows and Linux: `/np` (to the chat you typed it in), `/np me` (to you first), `/np auto` (every new track in a hub, off until you turn it on), `/np private`, `/np history\|stats\|players\|status\|source`. Reads Winamp and the windows of foobar2000, VLC, MPC, mpv, PotPlayer and Spotify (Windows), MPRIS players (Linux), VLC's web interface, MPD, a text file, and the "listening now" of ListenBrainz and Last.fm. The line is a template you write, with a progress bar. | A thread of the plugin's own for everything that waits (the host's threads are never held), a hand-written D-Bus client, `http_get` for two services, `DCAPI2_EV_TIMER_SECOND` as the plugin's clock, commands and three kinds of menu, values the plugin keeps itself, and what to do with text from a stranger's file tags before it goes to a chat. | `chat.write`, `hub.read`, `ui.menu`, `ui.view`, `ui.notify`, `http` |
@@ -52,15 +52,15 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target dcext2_all
 ```
 
-`dcext2_all` builds all eleven; `--target <name>_dcext2` builds one (for example `WireTap_dcext2`). The packages are `build/examples/<folder>/<name>.dcext2`. Install one with
-**File > Plugins > Add**; NoxDC++ shows what it asks for first. Use a test profile, as the [README](../README.md#quick-start) says.
+`dcext2_all` builds all eleven; `--target <name>_dcext2` builds one (for example `WireTap_dcext2`). The packages are `build/examples/<folder>/<name>.dcext2`. Install one in
+a program that has DCAPI2, which shows what it asks for first. Use a test profile, as the [README](../README.md#quick-start) says.
 
 Add `-DDCAPI2_WERROR=ON` to build with warnings as errors, as the examples were built.
 
 ## How they are built
 
 A plugin has one name for its folder, its main source file, its CMake target, its library and its package, in PascalCase (`HubSentinel`, `HubSentinel.dll`,
-`HubSentinel.dcext2`); the `<Name>` in its manifest is the one NoxDC++ shows, in words (Hub Sentinel). Versions have two parts (`1.00`).
+`HubSentinel.dcext2`); the `<Name>` in its manifest is the one that users see, in words (Hub Sentinel). Versions have two parts (`1.00`).
 
 Each folder has a `CMakeLists.txt` of a few lines that calls `dcapi2_add_plugin` from [`cmake/dcapi2_plugin.cmake`](../cmake/dcapi2_plugin.cmake): one shared library, the
 static C++ runtime (on Windows; on Linux the system's `libstdc++`, unless [`tools/build-dist.py --static-runtime`](../tools/build-dist.py) links it in), hidden symbols (and on Linux a linker version script, so that only the
@@ -85,7 +85,7 @@ These are the rules of the guide, applied; they are the part to copy.
 - **Callbacks never throw into the host, and an interceptor never calls it.** State that callbacks share is behind a short lock, an atomic, or an immutable snapshot that is
   replaced whole. A lock is not held while the host is called, with one deliberate exception: Wire Tap's lock around starting and stopping capture, which no callback that
   sees traffic ever takes (its header says why that is safe).
-- **Work without a window.** Where there is no interface (`noxdcppd`) the plugins write to the system log, or, when a window is the whole point (Wire Tap), say so and do
+- **Work without a window.** Where there is no interface (a daemon) the plugins write to the system log, or, when a window is the whole point (Wire Tap), say so and do
   nothing.
 - **Say what is wrong, once.** A refusal (`DCAPI2_E_DENIED`), a limit, or a bad setting is reported in words, and a plugin that cannot do what it was installed for still
   starts.
@@ -105,9 +105,9 @@ AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer on Linux. The t
 stand-in does and does not do. The sanitizer runs were made with a build of the same sources and are not part of the CMake setup. Each packaged manifest was checked against `schemas/dcext2.xsd` and by `tools/dcext2-pack.py`; every
 capability a manifest lists is one the plugin's calls were checked against, and the library's capability mask equals the manifest's.
 
-- **In NoxDC++ itself they have been started, and little more.** All eleven packages of version 1.00 load in NoxDC++ 0.1.1180 on Windows with everything they ask for, and
+- **In a real host they have been started, and little more.** All eleven packages of version 1.00 load in one on Windows with everything they ask for, and
   `/api selftest` of the Workbench says 109 passed, 0 failed, 2 skipped. What each plugin does has been tried with the stand-in only, and on Linux none of the packages has
-  been loaded in the program yet. Install them in a test profile first.
+  been loaded in one yet. Install them in a test profile first.
 - **Now Playing has been checked less against the real thing than the others, because its other half is other programs.** The sources were run against stand-ins: a fake MPRIS
   player on a private D-Bus daemon (the D-Bus client was also fuzzed with six million damaged messages under sanitizers), fake VLC and MPD servers on a local port, a pretend
   Winamp and pretend player windows (`tests/fake_winplayer.cpp`, Windows), and files. The title formats of foobar2000, VLC, MPC-HC, mpv, PotPlayer and Spotify (the `windows`
@@ -116,4 +116,3 @@ capability a manifest lists is one the plugin's calls were checked against, and 
   On Linux the plugin needs the user's session bus (`DBUS_SESSION_BUS_ADDRESS`, else `/run/user/<uid>/bus`); without one it finds no MPRIS players and `/np status` says there is no bus.
 - Clang and arm64 have not been tried. The tests ran against the MSVC-built libraries on Windows (x64) and against the GCC-built ones on Linux (x64).
 - One test (`who_is_online` of Buddy Alert) failed once in a single run on Linux and has not failed since, in over a thousand reruns; the cause was not found.
-- These files exist only here: [`tools/sync-from-nox.py`](../tools/sync-from-nox.py) does not copy or touch them.

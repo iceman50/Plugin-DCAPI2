@@ -174,7 +174,7 @@ TEST(info_and_caps) {
 	World w;
 	w.startOk(DCAPI2_UIF_WIN32);
 	const auto info = w.api("info");
-	CHECK_CONTAINS(info, "Host: NoxDC++ (mock) 0.0 on pe-x64, locale en, DCAPI2 2.0 (this plugin was built with 2.0).");
+	CHECK_CONTAINS(info, "Host: Mock host 0.0 on pe-x64, locale en, DCAPI2 2.0 (this plugin was built with 2.0).");
 	CHECK_CONTAINS(info, "An interface, ready; native: win32.");
 	CHECK_CONTAINS(info, "Extensions: dcapi2.ui offered, dcapi2.ui.win32 not offered.");
 	CHECK_CONTAINS(info, "0 watches, 0 interceptors");

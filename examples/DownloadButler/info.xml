@@ -8,7 +8,7 @@
 	<UUID>{1580b516-6f5c-4eea-bc1c-1a10b7d8cab9}</UUID>
 	<Name>Download Butler</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>Looks after the download queue.
 
 It gives each new download a priority by what it is: by default small text files (nfo, txt, srt, sub) first and disk images (iso, img, bin) last, and you can write your own rules. It can put very big files behind everything else. It leaves alone a download whose priority somebody has already chosen, and file lists. When downloads finish you get one notification and one sound, however many finish together. A download that has not moved for a long time is reported in the Download Butler tab; the plugin never removes anything.

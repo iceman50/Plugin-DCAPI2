@@ -8,7 +8,7 @@
 	<UUID>{4fde428b-697f-4ba4-bea6-a075181c6c3b}</UUID>
 	<Name>DCAPI2 Workbench</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>A tool for people who write plugins: every part of the plugin API at the end of a command, and a check that the program answers as the API says.
 
 /api help lists the verbs. Each calls the API and says what the program answered: /api hubs, /api user @nick, /api queue path, /api stats, /api cfg get key, /api get https://example.com/ and so on. /api watch chat net.hub writes every event of those kinds to the Workbench tab for a while; /api intercept chat.in consume (or pass, mark, replace with text) answers events before they happen, for a few minutes. /api cmd, /api menu and /api tab add commands, menu items and tabs that say when they are used. /api selftest runs about 80 checks of the program's answers (wrong arguments, missing items, buffers that are too small, records of an older size) and lists any that differ from the header.

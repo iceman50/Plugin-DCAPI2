@@ -378,12 +378,12 @@ def write_notes(sdk, version, made, windows, linux, strip):
              "Linux:        elf-x64, built with %s (%s)" % (linux["cc"], linux["cmake"]),
              "              on %s (%s)" % (linux["os"], linux["libc"]),
              "              Release, -Werror, %s%s" % (runtime, stripped)] + ["              " + a for a in asks] + [
-             "", "The plugins were checked against a stand-in for the host; they have not been run in NoxDC++ by this build.", ""]
+             "", "The plugins were checked against a stand-in for the host; they have not been run in a real one by this build.", ""]
     (sdk / "BUILD-INFO.txt").write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
     rows = ["Ready-to-install plugin packages", "================================", "",
             "Each .dcext2 holds the plugin for Windows (pe-x64, MinGW-w64) and for Linux (elf-x64, GCC): the program installs the one that",
-            "fits its platform. Install a package with File > Plugins > Add, or by opening it. SHA256SUMS has a checksum for each file",
+            "fits its platform. Add a package where the program manages its plugins, or open it. SHA256SUMS has a checksum for each file",
             "(sha256sum -c SHA256SUMS). The sources are in ../examples; ../README.md says how to build them again.", "",
             "%-28s %-9s %-12s %-12s %s" % ("package", "version", "pe-x64", "elf-x64", "size"), ""]
     sums = []

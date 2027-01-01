@@ -1,13 +1,13 @@
 # Moving a plugin from ABI 8 (.dcext) to DCAPI2 (.dcext2)
 
-This is for the author of a plugin written for the old DC++ plugin API (ABI 8, `PluginDefs.h`, `pluginInit`, `.dcext`). DCAPI2 is its
-replacement in NoxDC++. **There is no compatibility layer**: the old header, the old interfaces and the old package format are gone, so
+This is for the author of a plugin written for the old DC++ plugin API (ABI 8, `PluginDefs.h`, `pluginInit`, `.dcext`). It says how to
+make it one for DCAPI2. **There is no compatibility layer**: DCAPI2 has neither the old header, nor the old interfaces, nor the old package format, so
 a plugin has to be ported and rebuilt. Read `dcapi2-guide.md` for how DCAPI2 works; this document says where each piece of the old API went.
 
 Contents: [1 What changed, in short](#1-what-changed-in-short) - [2 Steps](#2-steps) - [3 Entry points](#3-entry-points-and-lifecycle) -
 [4 Hooks and events](#4-hooks-and-events) - [5 Functions](#5-functions-and-interfaces) - [6 Data](#6-data-pointers-became-ids-and-copies) -
 [7 Settings](#7-settings) - [8 The interface](#8-the-user-interface) - [9 Packaging](#9-packaging) - [10 Behavior that differs](#10-behavior-that-differs) -
-[11 An example](#11-an-example) - [12 The plugins of this workspace](#12-the-plugins-of-this-workspace)
+[11 An example](#11-an-example)
 
 ## 1. What changed, in short
 
@@ -153,12 +153,12 @@ The `bBreak` of a hook ("do not call the others") is `DCAPI2_CONSUME` of an inte
 - A plugin no longer talks to the Windows controls of the program. There are **menu items** (Plugins menu, hub window, user), **log tabs**, **notifications** and **sounds**
   (`dcapi2.ui`), the settings dialog from the manifest, and `dcapi2.ui.win32` for a plugin that really needs the main window (the `HWND`, and `post` to run code
   on the interface thread). Windows of your own are a plugin's own business, as before.
-- Everything that is interface is optional: in the daemon (`noxdcppd`) and on a host without the extension, the calls fail with `DCAPI2_E_UNSUPPORTED` and the plugin
+- Everything that is interface is optional: in a daemon and on a host without the extension, the calls fail with `DCAPI2_E_UNSUPPORTED` and the plugin
   carries on. In the manifest `Ui` says `none`, `optional` or `required`.
 - The program shows the plugin's name with what it opens: "Plugin: title" for a tab, "Plugin: title" for a notification, a submenu per plugin when several have items.
 - On Linux there are the same menus, tabs, notices and settings dialogs. There is no native window extension there yet.
-- The Plugins page installs from a package only; there is no repository, and the old "Plugin repository" link and menu item are gone.
-- The `.dcext2` file type opens the installer. On Windows the Advanced settings page registers it (and registering it removes an old `.dcext` association of this program).
+- The old "Plugin repository" link and menu item are gone.
+- The `.dcext2` file type opens the installer. On Windows the program can register itself for it.
 
 ## 9. Packaging
 
@@ -178,7 +178,7 @@ The library must say the same UUID and version in `describe` as the manifest, an
 
 These are the places where a port can behave differently from the old plugin without a compiler telling it so.
 
-1. **Install source.** Plugins install only from `.dcext2` packages. There is no loose-library load, and no repository.
+1. **Install source.** Plugins install only from `.dcext2` packages. There is no loose-library load.
 2. **Consent.** The user sees the abilities, can refuse any, and what is refused is denied at the call (`DCAPI2_E_DENIED`). A plugin has to cope with a refusal.
 3. **Observers see the original event**, before the interceptors act on it, and later. Messages the plugin sends through the API (`chat_send`, `pm_send`, `hub_send_raw`,
    `peer_send`, `udp_send`) skip the interceptors (no loops), but observers see them.
@@ -201,7 +201,7 @@ These are the places where a port can behave differently from the old plugin wit
 15. **A plugin that crashed the program** while loading, or in its first 15 seconds, is turned off at the next start (Quarantined) until the user enables it.
 16. **Notifications** show "Plugin: title"; **log tabs** are named "Plugin: title".
 17. **Removing a plugin** keeps its data folder and its settings; installing it again finds them.
-18. **Capabilities are not a sandbox.** A native plugin can still do anything the user can. For code you do not trust, use the web API, which runs outside the program.
+18. **Capabilities are not a sandbox.** A native plugin can still do anything the user can. Code you do not trust belongs outside the program, for example behind a web API if the program has one.
 19. **Limits** exist on everything (see the guide's table). A plugin that was fast and sloppy about queues, tabs or HTTP requests meets `DCAPI2_E_LIMIT`.
 
 ## 11. An example
@@ -260,14 +260,3 @@ DCAPI2_PLUGIN(Hello, "{3f5c1b78-6a2e-4d49-9a1f-8c2b7e5d0a14}", "Hello", "1.0.0",
 
 and an `info.xml` that lists `chat.read` and `chat.write`. No `bBreak`, no interface lookups, no release: the command and the subscription take themselves
 away when the plugin stops. The complete example, with menus, a log tab and settings, is in `examples/Hello` of the SDK.
-
-## 12. The plugins of this workspace
-
-Notes from the audit (`plugin-api-audit-2026-12-21.md`, section 9). None of them has been ported yet; the order is by size.
-
-| Plugin | Work |
-| --- | --- |
-| Media player (`/np` style commands) | Three `register_command`s, replies by ID, `notify`, the settings page from the manifest instead of a dialog with an `HWND`, `pe-x64` and `pe-arm64`. The smallest: it proves commands, settings and install. A Linux (MPRIS) version is natural. |
-| StatsGenerator | Observers instead of hooks, `core.stats` instead of `CoreSetup`; its server should bind to loopback by default and use a token, or move to the web API. |
-| Protocol Analyzer | `net.tap` observers (no header correlation: the event carries channel, protocol, peer and hub), request-based HTTP, commands, `UI_READY`, `dcapi2.ui.win32` for its window, and it must start without an interface. The engine and the window code (most of its 10,000 lines) stay as they are; a Qt view for Linux is new work. |
-| DevPlugin family | The SDK template and `dcext2-pack.py` replace `DevPluginBuilder`. One SDK, no copies. |

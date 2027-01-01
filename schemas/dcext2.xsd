@@ -2,7 +2,7 @@
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 	<xs:annotation>
 		<xs:documentation>
-			The manifest (info.xml, at the root of the archive) of a NoxDC++ plugin package (.dcext2), for DCAPI2.
+			The manifest (info.xml, at the root of the archive) of a plugin package (.dcext2), for DCAPI2.
 
 			Elements may come in any order. ApiVersion, UUID, Name, Version and at least one Plugin are required, and
 			every element except Plugin and File occurs at most once; the program enforces both, the schema

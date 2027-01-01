@@ -30,17 +30,13 @@ function(dcapi2_add_plugin name)
         message(FATAL_ERROR "dcapi2_add_plugin(${name}): SOURCES and MANIFEST are required")
     endif()
 
-    # The SDK folder has include/dcapi2.h and include/dcapi2.hpp. In the NoxDC++ source tree dcapi2.h lives in dcpp/plugins.
+    # The SDK folder has include/dcapi2.h and include/dcapi2.hpp.
     if(NOT DCAPI2_SDK)
         set(DCAPI2_SDK "${DCAPI2_CMAKE_DIR}/.." CACHE PATH "The folder of the DCAPI2 SDK")
     endif()
     set(include_dirs "${DCAPI2_SDK}/include")
     if(NOT EXISTS "${DCAPI2_SDK}/include/dcapi2.h")
-        set(core_include "${DCAPI2_SDK}/../../dcpp/plugins")
-        if(NOT EXISTS "${core_include}/dcapi2.h")
-            message(FATAL_ERROR "dcapi2.h is not in ${DCAPI2_SDK}/include: set DCAPI2_SDK to the SDK folder")
-        endif()
-        list(APPEND include_dirs "${core_include}")
+        message(FATAL_ERROR "dcapi2.h is not in ${DCAPI2_SDK}/include: set DCAPI2_SDK to the SDK folder")
     endif()
     # Helpers shared by the examples (text, searching, JSON): examples/common in the SDK.
     if(EXISTS "${DCAPI2_SDK}/examples/common/plugin_util.hpp")

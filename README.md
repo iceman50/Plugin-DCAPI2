@@ -1,15 +1,15 @@
 # Plugin-DCAPI2
 
-The plugin API of NoxDC++ (**DCAPI2**), with example plugins to start from.
+**DCAPI2** is a plugin API for clients of the Direct Connect and Advanced Direct Connect networks. This is its SDK, with example plugins to start from.
 
-[NoxDC++](https://github.com/iceman50/NoxDCPlusPlus) is a client for the Direct Connect and Advanced Direct Connect networks, based on DC++. This repository is the SDK for its plugins and a place to build them in:
+DCAPI2 is a project of its own. It says how a plugin and the program that runs it (the host) talk to each other, and does not depend on any one program. This repository has what the API consists of and a place to build plugins in:
 the API header, optional C++ helpers, a small example plugin, eight useful ones and two that use the whole API, the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
 
-A plugin is a shared library (a DLL on Windows, a `.so` on Linux) plus a small manifest, packed into one `.dcext2` file. NoxDC++ shows the user what a plugin is and
+A plugin is a shared library (a DLL on Windows, a `.so` on Linux) plus a small manifest, packed into one `.dcext2` file. The host shows the user what a plugin is and
 what it asks for before it installs anything. The API is plain C with an optional C++17 layer, so a plugin can be written in C or C++ and built with MSVC, MinGW-w64,
 GCC or Clang.
 
-DCAPI2 replaces the plugin interface of DC++ (ABI 8, `.dcext`) outright; there is no compatibility layer. [docs/dcapi2-migration.md](docs/dcapi2-migration.md) says
+DCAPI2 is not compatible with the older plugin interface of DC++ (ABI 8, `.dcext`), and there is no layer between them. [docs/dcapi2-migration.md](docs/dcapi2-migration.md) says
 where each part of the old interface went.
 
 > **A plugin runs with the rights of the user.** The capabilities it lists are what the user consents to when installing it; they are not a sandbox. Install only
@@ -26,9 +26,8 @@ where each part of the old interface went.
 | `examples/common/` | Helpers they share: text from strangers (`plugin_util.hpp`), settings snapshots and notifications (`plugin_support.hpp`), a strict JSON reader (`mini_json.hpp`). |
 | `cmake/` | `dcapi2_plugin.cmake` (`dcapi2_add_plugin`: the library, its flags and the `.dcext2` target) and `dcapi2_exports.map` (only the three entry points leave a Linux library). |
 | `tools/dcext2-pack.py` | Builds a `.dcext2` from a manifest and the libraries, checking what the program checks at install. `--check` validates a manifest without packing anything. |
-| `tests/` | The tests of the examples: a stand-in for NoxDC++ that loads each plugin's real library, one suite per plugin, and a suite for the shared helpers. `-DDCAPI2_BUILD_TESTS=ON`, then `ctest` ([tests/README.md](tests/README.md)). |
+| `tests/` | The tests of the examples: a stand-in for the host that loads each plugin's real library, one suite per plugin, and a suite for the shared helpers. `-DDCAPI2_BUILD_TESTS=ON`, then `ctest` ([tests/README.md](tests/README.md)). |
 | `tools/build-dist.py` | Builds every plugin for Windows (MinGW-w64) and Linux (WSL), packs each with both libraries into one `.dcext2`, and wraps the SDK and the packages in `dist/` and a zip ([Building a distribution](#building-a-distribution)). |
-| `tools/sync-from-nox.py` | Refreshes the files that come from the NoxDC++ source tree ([Keeping it up to date](#keeping-it-up-to-date)). |
 | `schemas/dcext2.xsd` | The schema of the manifest (`info.xml`). |
 | `docs/dcapi2-guide.md` | How DCAPI2 works: lifecycle, rules, capabilities, events, limits. Read it after this page. |
 | `docs/dcapi2-migration.md` | For plugins written for the old API (ABI 8): where everything went. |
@@ -62,12 +61,12 @@ cmake --build build --target dcext2
 `build/examples/Hello/Hello.dcext2` is the package. `--target dcext2_all` builds the packages of all eleven examples instead (`build/examples/<folder>/<name>.dcext2`). (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
 take the configuration from `CMAKE_BUILD_TYPE` and ignore `--config`.)
 
-Install it in NoxDC++ with **File > Plugins > Add**, or open the file (on Windows, with the program registered for `.dcext2` on the Advanced settings page,
-double-click it). The program shows what the plugin is and what it asks for, with the SHA-256 of its library, and installs it when you say so. Then type `/hello` in a
-hub window, or look in **File > Plugins > Hello**.
+Install it in a program that has DCAPI2: add the file where the program manages its plugins, or open it if the program is registered for `.dcext2`.
+The program shows what the plugin is and what it asks for, with the SHA-256 of its library, and installs it when you say so. Then type `/hello` in a
+hub window, or look in the menu for plugins.
 
-**Test with a profile of its own** so that a plugin under development cannot touch your everyday settings. On Linux start `noxdcpp --config /path/to/test-profile/`.
-On Windows unpack the portable version to a folder of its own: everything it stores stays there.
+**Test with a profile of its own** so that a plugin under development cannot touch your everyday settings: start the program with a settings folder made for it,
+or use a second copy of the program that keeps its settings to itself.
 
 ## Building a distribution
 
@@ -96,7 +95,7 @@ arm64) that uses the platform's normal C calling convention, which every compile
 | Compiler | Tried |
 | --- | --- |
 | MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. `Hello` builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs `Hello`. The ten other examples also build at `/W4 /WX /permissive-` (with `/MT` only) and pass their tests on a stand-in for the host ([what has been checked](examples/README.md#what-has-been-checked-and-what-has-not)). |
-| MinGW-w64 GCC 13 | Yes, `Hello` and the ten others. The program itself is built with GCC 15.2, and loads them. |
+| MinGW-w64 GCC 13 | Yes, `Hello` and the ten others. A host that is built with GCC 15.2 loads them. |
 | GCC 14 on Linux | Yes, `Hello` and the ten others. |
 | Clang (clang-cl, LLVM MinGW, Linux) | No. It follows the same ABI, so it should work; build the example with it first. |
 
@@ -190,16 +189,16 @@ Build it as a shared library, with `-fvisibility=hidden` (GCC, Clang) so that on
 - Nothing a callback is given outlives the callback. Copy what you keep.
 - A call without the capability fails with `DCAPI2_E_DENIED`: a plugin must work, or say why not, when the user refuses something it asked for.
 - `dcapi2::status_name(status)` (in `dcapi2.hpp`) turns a status into words for a log line.
-- Where there is no interface (the daemon `noxdcppd`) the interface calls answer `DCAPI2_E_UNSUPPORTED`. Do not treat that as a failure to start.
+- Where there is no interface (a daemon) the interface calls answer `DCAPI2_E_UNSUPPORTED`. Do not treat that as a failure to start.
 
 ## Where to look when it does not work
 
-- **The Plugins page** (Settings > Plugins) shows the state of each plugin and, for a failed one, why: the library could not be loaded, the library and the manifest
+- **The plugins page** of the program shows the state of each plugin and, for a failed one, why: the library could not be loaded, the library and the manifest
   disagree, the library changed since it was installed, a plugin it needs is not running, `start` returned a failure, or the program ended while the plugin was loading
   (Quarantined: enable it again to retry).
 - **The system log** has what the program says about the plugin, and what the plugin says with `log` (prefixed with its name).
 - **A log tab** of your own (`ui.view`) is the easiest place for a plugin to say more.
-- A plugin that was updated while the old library was still mapped starts after a restart of NoxDC++.
+- A plugin that was updated while the old library was still mapped starts after a restart of the program.
 - Run the plugin once under a debugger or a sanitizer if you can: the program never calls into it with a lock held, so a hang or a crash is in the plugin or at the
   boundary.
 
@@ -208,20 +207,10 @@ Build it as a shared library, with `-fvisibility=hidden` (GCC, Clang) so that on
 DCAPI2 is 2.0. A plugin built for 2.0 runs on every 2.x program. The program refuses a plugin built for a different major version, or for a newer minor version than it
 offers. Optional extensions (`dcapi2.ui`, `dcapi2.ui.win32`) have versions of their own.
 
-## Keeping it up to date
+## Changing the API
 
-The program defines the API: `include/dcapi2.h` is `dcpp/plugins/dcapi2.h` in the NoxDC++ source tree, and the C++ helpers, the pack tool, the schema and the
-three documents are kept there too (`sdk/dcapi2`, `schemas`, `docs`). Those files are copies. Change them in the NoxDC++ tree, so that the program is built and tested with
-what you ship, and refresh this folder:
-
-```text
-python tools/sync-from-nox.py --check      # what differs; changes nothing
-python tools/sync-from-nox.py              # copy what differs
-```
-
-The examples, `examples/common/`, `cmake/` and `tests/` belong to this repository: the tool does not touch them. (NoxDC++ has a `hello` example of its own, which `Hello` comes from.) The tool looks for the NoxDC++ source in `../NoxDCPlusPlus-Source`; `--nox <folder>` names another. A file that has changes here that git has not committed is kept as it is
-(commit or discard the change, or use `--force`), so an edit made in this folder is never lost silently. `README.md`, `LICENSE`, `CMakeLists.txt` and the other files that
-exist only here are never touched.
+DCAPI2 is defined here: `include/dcapi2.h` is the reference, and `schemas/dcext2.xsd` and the guide belong to it. A program that offers DCAPI2 takes a copy of what it needs from this
+repository. Make a change here first and then bring it to the programs, so that there is one DCAPI2 and not one for each of them.
 
 ## License
 

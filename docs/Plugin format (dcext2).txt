@@ -1,12 +1,11 @@
-This document describes how NoxDC++ plugins (DCAPI2) are packaged and distributed. The old format
-(.dcext, ABI 8) is gone: see dcapi2-migration.md.
+This document describes how plugins for DCAPI2 are packaged and distributed. For plugins in the old format
+(.dcext, ABI 8) see dcapi2-migration.md.
 
 More resources:
 - dcapi2-guide.md: how a plugin works and what it can do.
-- dcapi2-sdk.md (README.md in the SDK): the SDK, with a working example and the packing tool.
-- dcpp/plugins/dcapi2.h (include/dcapi2.h in the SDK): the C header, the reference of every call.
+- README.md: the SDK, with a working example and the packing tool.
+- include/dcapi2.h: the C header, the reference of every call.
 - schemas/dcext2.xsd: the schema of the manifest.
-- Implementation: dcpp/plugins/Plugin* files.
 
 A DC plugin is a shared library (a .dll on Windows, a .so on Linux) that exports exactly three functions
 (dcapi2_plugin_describe, dcapi2_plugin_start, dcapi2_plugin_stop), and asks the program for everything
@@ -141,5 +140,4 @@ What happens when it is installed:
 4. At every start the program compares the library with the recorded hash; a library that changed since it
    was installed is not loaded, and the plugin must be installed again.
 
-The README of the SDK (dcapi2-sdk.md) describes tools/dcext2-pack.py (sdk/dcapi2/tools in the NoxDC++ source), which builds a
-package and checks one.
+README.md describes tools/dcext2-pack.py, which builds a package and checks one.

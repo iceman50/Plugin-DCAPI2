@@ -8,7 +8,7 @@
 	<UUID>{6dff9936-8c34-4eee-b098-fc4520149ada}</UUID>
 	<Name>Buddy Alert</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>Tells you when someone on your buddy list comes online, in any hub you are in.
 
 Add a person from the right-click menu of a user ("Buddy Alert: add to buddy list"). The plugin keeps the person's CID, so the alert comes whatever nick they use and in whichever hub they join. Several buddies arriving together (a hub that reconnects) are announced with one notification and one sound.

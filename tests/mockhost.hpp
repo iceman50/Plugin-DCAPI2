@@ -16,8 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// A mock of the NoxDC++ DCAPI2 host, for testing plugins without the program. It follows the rules of the real host
-// (dcpp/plugins/*.cpp): capabilities are checked at every call, text must be valid UTF-8 without control characters,
+// A mock of a DCAPI2 host, for testing plugins without a program. It follows the rules of a real one: capabilities are checked at every call, text must be valid UTF-8 without control characters,
 // sizes and rates are limited, records are packed into the caller's buffer, observers run on one dispatcher thread, commands
 // and menu callbacks run on a UI thread, interceptors run on the caller's thread. It loads the plugin's real library.
 #pragma once

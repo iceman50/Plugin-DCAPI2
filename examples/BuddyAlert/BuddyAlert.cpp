@@ -31,7 +31,7 @@
  *  - a notification, a sound shipped in the package (ui.notify, <Files> in the manifest) and a log tab (ui.view);
  *  - what a plugin must do with names that strangers chose: clean them before they are shown (see plugin_util.hpp).
  *
- * It works where there is no interface (noxdcppd) too: alerts then go to the system log only.
+ * It works where there is no interface (a daemon) too: alerts then go to the system log only.
  */
 
 #include <dcapi2.hpp>

@@ -8,7 +8,7 @@
 	<UUID>{3f5c1b78-6a2e-4d49-9a1f-8c2b7e5d0a14}</UUID>
 	<Name>Hello</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>The example plugin of the DCAPI2 SDK: a /hello command, a count of chat messages, menu items and a log tab.</Description>
 	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
 	<Ui>optional</Ui>

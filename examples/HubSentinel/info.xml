@@ -8,7 +8,7 @@
 	<UUID>{95a5ff28-c1c7-4864-a033-2fbf3acc9409}</UUID>
 	<Name>Hub Sentinel</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>A toolkit for keeping your hubs pleasant: a flood guard, a watch list, a guard for what you send, and help for operators.
 
 Flood guard: chat and private messages from somebody who says too much too fast, says the same thing again and again, is on your block list or uses a word you blocked are dropped. Operators and hub bots are left alone. The last 50 public messages that were dropped are kept: /sentinel quarantine lists them and /sentinel release shows one after all. If the Chat Filter example is running, Sentinel leaves words to it.

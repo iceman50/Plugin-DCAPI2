@@ -8,7 +8,7 @@
 	<UUID>{ae66e769-869a-47ae-b4e8-10497b701a9e}</UUID>
 	<Name>Chat Highlighter</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>Makes what you care about in chat easy to see, and a few useful things clickable.
 
 Your names (your nick on the hub, and any others you list) are shown in bold and a color, and so are your keywords. A root hash (TTH) that somebody pastes becomes a magnet link. "#123" becomes a link to that issue, if you give the address of your tracker. ":fire:" and other shortcodes become emoji, if you turn that on.

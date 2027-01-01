@@ -8,7 +8,7 @@
 	<UUID>{f1dbe853-2408-48b8-a5d3-cf5977957702}</UUID>
 	<Name>Wire Tap</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>Shows the protocol lines your client sends and receives, in a tab: for learning the protocols and finding what is going wrong.
 
 It does nothing until you start it (Plugins menu > Wire Tap: start capture, or /wiretap on), and it stops by itself after a few minutes (10 by default). Only hub connections are shown unless you choose more in the settings. Every line says which way it went, on what kind of connection, with what address, and whether it was cut or had something taken out.

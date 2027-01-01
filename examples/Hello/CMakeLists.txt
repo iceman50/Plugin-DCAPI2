@@ -5,7 +5,7 @@
 #     cmake -S . -B build
 #     cmake --build build --target dcext2
 #
-# build/Hello.dcext2 is the package to install in NoxDC++ (File > Plugins > Add, or double-click it).
+# build/Hello.dcext2 is the package to install: add it in a program that has DCAPI2.
 cmake_minimum_required(VERSION 3.16)
 project(Hello CXX)
 
@@ -18,19 +18,14 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 # Only a C interface crosses into the program, so the plugin carries its own C++ runtime: nothing to install next to it.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-# The SDK folder has include/dcapi2.hpp and include/dcapi2.h. In the NoxDC++ source tree dcapi2.h lives in dcpp/plugins.
+# The SDK folder has include/dcapi2.hpp and include/dcapi2.h.
 set(DCAPI2_SDK "${CMAKE_CURRENT_LIST_DIR}/../.." CACHE PATH "The folder of the DCAPI2 SDK")
-set(dcapi2_include "${DCAPI2_SDK}/include")
 if(NOT EXISTS "${DCAPI2_SDK}/include/dcapi2.h")
-    set(core_include "${DCAPI2_SDK}/../../dcpp/plugins")
-    if(NOT EXISTS "${core_include}/dcapi2.h")
-        message(FATAL_ERROR "dcapi2.h is not in ${DCAPI2_SDK}/include: set DCAPI2_SDK to the SDK folder")
-    endif()
-    list(APPEND dcapi2_include "${core_include}")
+    message(FATAL_ERROR "dcapi2.h is not in ${DCAPI2_SDK}/include: set DCAPI2_SDK to the SDK folder")
 endif()
 
 add_library(Hello MODULE Hello.cpp)
-target_include_directories(Hello PRIVATE ${dcapi2_include})
+target_include_directories(Hello PRIVATE "${DCAPI2_SDK}/include")
 set_target_properties(Hello PROPERTIES PREFIX "")
 if(MINGW)
     target_link_options(Hello PRIVATE -static-libgcc -static-libstdc++ -static)

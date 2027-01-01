@@ -8,7 +8,7 @@
 	<UUID>{82b33619-6d66-49b1-a63c-0b0b6f8b3384}</UUID>
 	<Name>Chat Filter</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>Keeps the chat you read free of what you do not want to read, and keeps a record of what it hid.
 
 It can hide a message that contains words you list, cover those words with asterisks, hide a message that somebody has just posted again, and hide what somebody posts faster than you allow. It does nothing until you fill in a setting. It never touches what you write yourself, nor what the people on your "never filter" list write, and every message it hides or changes is listed, with the reason, in the Chat Filter tab. /chatfilter pause stops it for a while.

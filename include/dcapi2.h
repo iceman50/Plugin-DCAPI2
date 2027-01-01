@@ -17,7 +17,7 @@
  */
 
 /**
- * DCAPI2: the plugin API of NoxDC++ (version 2.0), for the .dcext2 package format.
+ * DCAPI2: a plugin API for Direct Connect clients (version 2.0), for the .dcext2 package format.
  *
  * A plugin is a shared library (DLL or .so) that exports exactly three functions:
  *
@@ -393,7 +393,7 @@ typedef struct dcapi2_host_info {
 	uint32_t   flags;         /* DCAPI2_HOSTF_* */
 	uint32_t   api_major;
 	uint32_t   api_minor;
-	dcapi2_str host_name;     /* "NoxDC++" */
+	dcapi2_str host_name;     /* the name of the program */
 	dcapi2_str host_version;
 	dcapi2_str platform;      /* pe-x64, pe-arm64, elf-x64 or elf-arm64 */
 	dcapi2_str locale;        /* IETF language tag of the user interface */

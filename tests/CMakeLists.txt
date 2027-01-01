@@ -7,7 +7,7 @@
 #     cmake --build build
 #     ctest --test-dir build --output-on-failure        (add -C Release with a Visual Studio generator)
 #
-# mockhost.* is a stand-in for NoxDC++: it loads the real library of a plugin and answers its calls by the rules of the program
+# mockhost.* is a stand-in for the host: it loads the real library of a plugin and answers its calls by the rules of a real one
 # (capabilities, limits, threads). Each test_<name>.cpp runs one plugin against it. See README.md in this folder.
 
 find_package(Threads REQUIRED)

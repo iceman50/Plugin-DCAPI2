@@ -1,9 +1,9 @@
-# DCAPI2: writing a plugin for NoxDC++
+# DCAPI2: writing a plugin
 
-DCAPI2 is the plugin API of NoxDC++ (version 2.0), and `.dcext2` is the package a plugin is installed from. This guide
+DCAPI2 is a plugin API for Direct Connect clients (version 2.0), and `.dcext2` is the package a plugin is installed from. This guide
 describes what a plugin can do, how it runs, and the rules that hold for every call. The exact declarations are in
 `dcapi2.h`; the C++ helpers are in `dcapi2.hpp`; the package format is in `Plugin format (dcext2).txt`. To start with
-a working example, read the README of the SDK (`docs/dcapi2-sdk.md` in the NoxDC++ source, `README.md` in the SDK). To move a plugin
+a working example, read the README of the SDK (`README.md`). To move a plugin
 from the old API (ABI 8), read `dcapi2-migration.md`.
 
 Contents: [1 What a plugin is](#1-what-a-plugin-is) - [2 Lifecycle](#2-lifecycle) - [3 Rules of every call](#3-rules-of-every-call) -
@@ -29,7 +29,7 @@ call in that table takes the plugin's `dcapi2_session*` as its first argument. T
 is calling: it selects the plugin's capabilities, its settings, its limits and the things it registered.
 
 The plugin is shipped as a `.dcext2` package: a ZIP file with an `info.xml` manifest and the library for each platform. The
-user installs it from File > Plugins > Add (or by opening the file); NoxDC++ shows what the plugin asks to be allowed to do
+user installs it from the file; the host shows what the plugin asks to be allowed to do
 before anything of it runs.
 
 ## 2. Lifecycle
@@ -59,8 +59,8 @@ before anything of it runs.
    once to a plugin that starts after the interface is up.
 5. **Stop.** On disable, removal, update or exit the host first revokes everything the session owns (no new callback starts),
    waits up to 5 seconds for callbacks that are running, then calls `stop`. **Disable takes effect at once.** A plugin whose
-   callbacks are still running after the wait is not asked to stop: it is shown as Failed ("It did not finish its callbacks in
-   time. Restart NoxDC++ before using it again."), and its library stays mapped. A plugin that is stopped by a call made inside
+   callbacks are still running after the wait is not asked to stop: it is shown as Failed (it did not finish its callbacks in
+   time, and the program has to be restarted before it can be used again), and its library stays mapped. A plugin that is stopped by a call made inside
    one of its own observers cannot wait for itself; its `stop` is called and its library stays mapped.
 6. **Unload.** The library stays mapped until the program ends, unless the plugin declared `DCAPI2_PLUGIN_UNLOAD_SAFE` (no thread
    of its own, no hook or static state the host or the system might still call into after `stop`). Because of that, updating a
@@ -139,7 +139,7 @@ Calls that need no capability: `host_info`, `log`, `extension`, `plugin_running`
 
 **Capabilities are consent and an audit trail for well-behaved code. They are not a sandbox.** A native plugin runs with the rights
 of the user: it can read files, open sockets and call the operating system, whatever it asked for. The install dialog says so.
-Install only plugins you trust; for code you do not trust use the web API, which runs outside the program.
+Install only plugins you trust; code you do not trust belongs outside the program, for example behind a web API if the program has one.
 
 ## 5. Events
 
@@ -402,7 +402,7 @@ settings, menu items and a log tab.
 
 - On Linux a plugin is an ELF shared object (`elf-x64`, `elf-arm64`); the library is loaded with `dlopen`. Build it with `-fvisibility=hidden` so that only
   the three `dcapi2_plugin_*` functions leave it, and link the C++ runtime statically (or keep the plugin to C) so that it does not depend on the program's.
-- The interface is the same on Windows and Linux (it is made with Qt): the same menus, log tabs, notifications and settings dialogs. On Linux it does not
-  offer a native window extension yet (`DCAPI2_UIF_QT6` is reserved), so a plugin that needs one must work without it.
-- The daemon (`noxdcppd`) has no interface: `extension("dcapi2.ui")` returns NULL and `host_info.flags` has `DCAPI2_HOSTF_DAEMON`. Plugins that only use chat, hubs,
+- Menus, log tabs, notifications and settings dialogs are the same for a plugin on Windows and Linux. There is no native window extension
+  for Linux yet (`DCAPI2_UIF_QT6` is reserved), so a plugin that needs one must work without it.
+- A daemon has no interface: `extension("dcapi2.ui")` returns NULL and `host_info.flags` has `DCAPI2_HOSTF_DAEMON`. Plugins that only use chat, hubs,
   the queue, HTTP and settings run there unchanged; a plugin must carry on when the extension is absent.

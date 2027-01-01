@@ -6,7 +6,7 @@
 #     cmake -S . -B build
 #     cmake --build build --target dcext2
 #
-# build/ChatHighlighter.dcext2 is the package to install in NoxDC++ (File > Plugins > Add, or double-click it).
+# build/ChatHighlighter.dcext2 is the package to install: add it in a program that has DCAPI2.
 cmake_minimum_required(VERSION 3.16)
 project(ChatHighlighter CXX)
 

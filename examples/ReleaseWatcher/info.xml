@@ -8,7 +8,7 @@
 	<UUID>{e48949d1-a466-443e-8ede-952e9fc5a172}</UUID>
 	<Name>Release Watcher</Name>
 	<Version>1.00</Version>
-	<Author>NoxDC++</Author>
+	<Author>iceman50</Author>
 	<Description>Tells you when a project you use puts out a new release on GitHub.
 
 List the repositories in the settings (owner/name, separated by ;). Every few hours the plugin asks GitHub for the latest releases of each, one after the other, and when the newest is not the one it saw before you get a notification and a line in the Releases tab with the address of the release page. The first look at a repository only remembers what is there, so nothing old is announced. Until you list a repository it does nothing at all. The command /releases check looks now, and /releases status shows what is known.

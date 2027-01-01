@@ -34,7 +34,7 @@
  *    its name, which is why the paths are built from UTF-8 with std::filesystem::u8path and nothing is passed to a narrow API;
  *  - chat_local (chat.write): text that only the user sees, against chat_send and pm_send, which everybody does. A
  *    command that can talk to others must do it only when told to, and to the place it was typed in, not another;
- *  - that a plugin works without an interface: it needs none, so it works in the daemon (noxdcppd) as it is.
+ *  - that a plugin works without an interface: it needs none, so it works in a daemon as it is.
  *
  * Nothing but numbers is written to the file, so there is nothing in it that a stranger could have chosen.
  */

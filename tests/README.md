@@ -1,6 +1,6 @@
 # Tests
 
-The tests of the [examples](../examples/): one suite per plugin, a suite for the helpers they share, pretend players for Now Playing, and the stand-in for NoxDC++ they run against.
+The tests of the [examples](../examples/): one suite per plugin, a suite for the helpers they share, pretend players for Now Playing, and the stand-in for the host they run against.
 
 ```text
 cmake -S . -B build -DDCAPI2_BUILD_TESTS=ON
@@ -25,8 +25,8 @@ with a third argument runs a single test of it.
 
 ## The stand-in (`mockhost.hpp`, `mockhost.cpp`)
 
-It loads a plugin's library as the program does (`LoadLibrary` or `dlopen`), runs `dcapi2_plugin_describe`, checks the description against the manifest (the capability mask and the UUID
-must match), and then plays the host: it implements the table of functions and delivers events. It follows the rules of the program as they are written in its source (`dcpp/plugins/`):
+It loads a plugin's library as a host does (`LoadLibrary` or `dlopen`), runs `dcapi2_plugin_describe`, checks the description against the manifest (the capability mask and the UUID
+must match), and then plays the host: it implements the table of functions and delivers events. It follows the rules of the API, and the limits of a real host where the API leaves them to it:
 
 - every call is checked against the capabilities the user granted, and the plugin's calls are recorded, so a test can say which capabilities a plugin really used (every example uses every
   capability its manifest lists: `listed and never used [(none)]` in a run's output);
@@ -47,7 +47,7 @@ dispatcher (`sync`), and checks what the plugin did (`sent`, `notices`, `logLine
 
 ## What this does not tell you
 
-- **It is not NoxDC++.** The stand-in is written from the header, the guide and a reading of the program's source. Where the two disagree the program is right, and only running the plugin in the
+- **It is not a real host.** The stand-in is written from the header, the guide and a reading of the source of a real one. Where the two disagree the real one is right, and only running the plugin in a
   program (in a test profile) can show it.
 - It runs on one machine's clock and scheduler. The suites poll for results with generous limits; a very loaded machine can make a timing-dependent check fail without a plugin being wrong.
   `who_is_online` of the Buddy Alert suite failed once in a single Linux run and not again in more than a thousand reruns (alone, in full runs, and with the CPU under load); the cause was not found.

@@ -707,7 +707,7 @@ dcapi2_status h_host_info(dcapi2_session* s, dcapi2_host_info* out) {
 	auto& I = impl(s);
 	if(auto st = I.enter(0)) return I.note("host_info", st);
 	if(!out || out->size < 8) return I.note("host_info", DCAPI2_E_ARG);
-	static const string name = "NoxDC++ (mock)", version = "0.0", platform = "pe-x64", locale = "en";
+	static const string name = "Mock host", version = "0.0", platform = "pe-x64", locale = "en";
 	dcapi2_host_info info {};
 	info.size = static_cast<uint32_t>(std::min<size_t>(out->size, sizeof(info)));
 	info.flags = I.opt.ui ? DCAPI2_HOSTF_UI : DCAPI2_HOSTF_DAEMON;
