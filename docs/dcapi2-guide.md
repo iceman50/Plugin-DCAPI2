@@ -266,10 +266,8 @@ interceptors (your own interceptors included), but observers see them.
 calls a second for each plugin. Past it a call returns `DCAPI2_E_LIMIT` and has sent nothing; wait a moment and try again. The limit is a
 guard against a plugin that loops, not a way to pace traffic: hubs and peers have limits of their own, far lower.
 
-The three kinds of local line look as follows. In the Windows program `DCAPI2_LOCAL_CLIENT` is text as if it had been said in the chat,
-`_STATUS` is a status line in the style of the spam notices (the option that filters kick and debug messages hides it) and `_SYSTEM` is a status
-line in the style of the program's own messages. `nox-qt` has one style for what the program says, so all three are status lines there, and the
-same option hides `_STATUS`. A line that has to be seen should be `_SYSTEM` or `_CLIENT`.
+The three kinds of local line (`DCAPI2_LOCAL_CLIENT`, `_STATUS` and `_SYSTEM`) look the same: the program has one style for what it says itself.
+The option that filters kick and debug messages hides `_STATUS`, so a line that has to be seen should be `_SYSTEM` or `_CLIENT`.
 
 ## 9. Peer connections and UDP
 
@@ -327,15 +325,16 @@ have an interface (the daemon) or the plugin holds none of `ui.menu`, `ui.view` 
   menu they are added to it after a separator; when several plugins have, each gets a submenu named after it.
 - **Log tabs** (`log_open`, `log_append`, `log_close`; `ui.view`): a read-only tab owned by the plugin, titled 1 to 64 bytes. A line (at most 4096 bytes)
   has a severity (`DCAPI2_SEV_INFO`, `_WARNING`, `_ERROR`) and is shown with the time, and "Warning: " or "Error: " in front when it is not info. The
-  tab keeps the most recent text: the Windows tab about 256 KiB, the Linux tab 5,000 lines. A plugin can have 8 tabs and write 500 lines a second.
-  The tab is named "plugin: title" and does not take the focus. The user can close a tab; what the plugin writes to it afterward is dropped (no
-  error). Tabs can be opened only once the plugin is Running (`DCAPI2_E_STATE` in `start`): open them in the `UI_READY` observer.
+  tab keeps the most recent text: 5,000 lines. A plugin can have 8 tabs and write 500 lines a second.
+  The tab is named "plugin: title" and does not take the focus. The user can close a tab; the
+  log goes on (what the plugin writes to it is kept, within the same limits), and "Show log" in the plugin's submenu of the Plugins menu opens the tab
+  again. Only `log_close` and the end of the plugin close the log. Tabs can be opened only once the plugin is Running (`DCAPI2_E_STATE` in `start`): open them in the `UI_READY` observer.
 - **Notifications and sounds** (`notify`, `play_sound`; `ui.notify`): a balloon whose heading is the plugin's name and the title (a title is at most
   128 bytes and the text 512), and a sound from a file in the plugin's install folder or, failing that, its data folder (a plain file name, at most
   128 bytes; `DCAPI2_E_NOTFOUND` if there is no such file). Both together are limited to 5 in 10 seconds per plugin (`DCAPI2_E_LIMIT`).
 - **Native window access** (`ui.native`): `dcapi2.ui.win32` gives the Windows main window (`HWND`) and `post(fn, user)`, which runs `fn` on the interface
-  thread later (never after the plugin stopped). It is offered only by the Windows interface. A plugin that draws windows of its own uses it and
-  must handle its absence: check the `UI_READY` flags, or the NULL from `extension`. The Linux interface offers no native extension yet.
+  thread later (never after the plugin stopped). It is offered only on Windows. A plugin that draws windows of its own uses it and
+  must handle its absence: check the `UI_READY` flags, or the NULL from `extension`. On Linux there is no native extension yet.
 
 The menus are rebuilt when they are opened, so a plugin does not refresh them.
 
@@ -363,7 +362,7 @@ The menus are rebuilt when they are opened, so a plugin does not refresh them.
 | Interceptors per event | 16 |
 | Commands per plugin | 64 |
 | Menu items per plugin | 32 |
-| Log tabs per plugin | 8; 500 lines a second; a line at most 4,096 bytes; a tab keeps about 256 KiB (Windows) or 5,000 lines (Linux) |
+| Log tabs per plugin | 8; 500 lines a second; a line at most 4,096 bytes; a tab keeps 5,000 lines |
 | Notifications and sounds | 5 per 10 seconds, together |
 | Lines through `log` (the program's system log) | 50 per second, 4,096 bytes each |
 | Calls that send: `chat_send`, `pm_send`, `hub_send_raw`, `hub_emulate`, `peer_send`, `udp_send` | 100 per second, together |
@@ -403,7 +402,7 @@ settings, menu items and a log tab.
 
 - On Linux a plugin is an ELF shared object (`elf-x64`, `elf-arm64`); the library is loaded with `dlopen`. Build it with `-fvisibility=hidden` so that only
   the three `dcapi2_plugin_*` functions leave it, and link the C++ runtime statically (or keep the plugin to C) so that it does not depend on the program's.
-- The Qt interface (`nox-qt`) offers the same menus, log tabs, notifications and settings dialogs as the Windows interface. It does not offer a native
-  window extension yet (`DCAPI2_UIF_QT6` is reserved), so a plugin that needs one must work without it.
+- The interface is the same on Windows and Linux (it is made with Qt): the same menus, log tabs, notifications and settings dialogs. On Linux it does not
+  offer a native window extension yet (`DCAPI2_UIF_QT6` is reserved), so a plugin that needs one must work without it.
 - The daemon (`noxdcppd`) has no interface: `extension("dcapi2.ui")` returns NULL and `host_info.flags` has `DCAPI2_HOSTF_DAEMON`. Plugins that only use chat, hubs,
   the queue, HTTP and settings run there unchanged; a plugin must carry on when the extension is absent.

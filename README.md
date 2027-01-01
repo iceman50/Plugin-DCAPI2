@@ -2,7 +2,7 @@
 
 The plugin API of NoxDC++ (**DCAPI2**), with example plugins to start from.
 
-NoxDC++ is a client for the Direct Connect and Advanced Direct Connect networks, based on DC++. This repository is the SDK for its plugins and a place to build them in:
+[NoxDC++](https://github.com/iceman50/NoxDCPlusPlus) is a client for the Direct Connect and Advanced Direct Connect networks, based on DC++. This repository is the SDK for its plugins and a place to build them in:
 the API header, optional C++ helpers, a small example plugin, eight useful ones and two that use the whole API, the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
 
 A plugin is a shared library (a DLL on Windows, a `.so` on Linux) plus a small manifest, packed into one `.dcext2` file. NoxDC++ shows the user what a plugin is and
@@ -66,7 +66,7 @@ Install it in NoxDC++ with **File > Plugins > Add**, or open the file (on Window
 double-click it). The program shows what the plugin is and what it asks for, with the SHA-256 of its library, and installs it when you say so. Then type `/hello` in a
 hub window, or look in **File > Plugins > Hello**.
 
-**Test with a profile of its own** so that a plugin under development cannot touch your everyday settings. On Linux start `nox-qt --config /path/to/test-profile/`.
+**Test with a profile of its own** so that a plugin under development cannot touch your everyday settings. On Linux start `noxdcpp --config /path/to/test-profile/`.
 On Windows unpack the portable version to a folder of its own: everything it stores stays there.
 
 ## Building a distribution
@@ -96,7 +96,7 @@ arm64) that uses the platform's normal C calling convention, which every compile
 | Compiler | Tried |
 | --- | --- |
 | MSVC 19.51 (Visual Studio 2026), `/MT` and `/MD` | Yes. `Hello` builds without a warning at `/W4 /WX /permissive-`, the C example below at `/TC /std:c11 /W4 /WX`, and the program loads and runs `Hello`. The ten other examples also build at `/W4 /WX /permissive-` (with `/MT` only) and pass their tests on a stand-in for the host ([what has been checked](examples/README.md#what-has-been-checked-and-what-has-not)). |
-| MinGW-w64 GCC 13 | Yes. This is the compiler the program itself is built with. The ten other examples are built with it, too. |
+| MinGW-w64 GCC 13 | Yes, `Hello` and the ten others. The program itself is built with GCC 15.2, and loads them. |
 | GCC 14 on Linux | Yes, `Hello` and the ten others. |
 | Clang (clang-cl, LLVM MinGW, Linux) | No. It follows the same ABI, so it should work; build the example with it first. |
 

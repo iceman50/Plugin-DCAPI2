@@ -105,8 +105,9 @@ AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer on Linux. The t
 stand-in does and does not do. The sanitizer runs were made with a build of the same sources and are not part of the CMake setup. Each packaged manifest was checked against `schemas/dcext2.xsd` and by `tools/dcext2-pack.py`; every
 capability a manifest lists is one the plugin's calls were checked against, and the library's capability mask equals the manifest's.
 
-- **They have not been run in NoxDC++ itself.** The stand-in follows the header and the guide, and the way the host behaves was read from its source, but only the program
-  can say that the two agree. Install them in a test profile first.
+- **In NoxDC++ itself they have been started, and little more.** All eleven packages of version 1.00 load in NoxDC++ 0.1.1180 on Windows with everything they ask for, and
+  `/api selftest` of the Workbench says 109 passed, 0 failed, 2 skipped. What each plugin does has been tried with the stand-in only, and on Linux none of the packages has
+  been loaded in the program yet. Install them in a test profile first.
 - **Now Playing has been checked less against the real thing than the others, because its other half is other programs.** The sources were run against stand-ins: a fake MPRIS
   player on a private D-Bus daemon (the D-Bus client was also fuzzed with six million damaged messages under sanitizers), fake VLC and MPD servers on a local port, a pretend
   Winamp and pretend player windows (`tests/fake_winplayer.cpp`, Windows), and files. The title formats of foobar2000, VLC, MPC-HC, mpv, PotPlayer and Spotify (the `windows`

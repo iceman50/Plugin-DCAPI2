@@ -156,7 +156,7 @@ The `bBreak` of a hook ("do not call the others") is `DCAPI2_CONSUME` of an inte
 - Everything that is interface is optional: in the daemon (`noxdcppd`) and on a host without the extension, the calls fail with `DCAPI2_E_UNSUPPORTED` and the plugin
   carries on. In the manifest `Ui` says `none`, `optional` or `required`.
 - The program shows the plugin's name with what it opens: "Plugin: title" for a tab, "Plugin: title" for a notification, a submenu per plugin when several have items.
-- On Linux the same menus, tabs, notices and settings dialogs exist (Qt interface). There is no native window extension there yet.
+- On Linux there are the same menus, tabs, notices and settings dialogs. There is no native window extension there yet.
 - The Plugins page installs from a package only; there is no repository, and the old "Plugin repository" link and menu item are gone.
 - The `.dcext2` file type opens the installer. On Windows the Advanced settings page registers it (and registering it removes an old `.dcext` association of this program).
 
