@@ -526,6 +526,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(ReleaseWatcher, "{e48949d1-a466-443e-8ede-952e9fc5a172}", "Release Watcher", "1.00",
+DCAPI2_PLUGIN(ReleaseWatcher, "{e48949d1-a466-443e-8ede-952e9fc5a172}", "Release Watcher", "1.01",
 	DCAPI2_CAP_HTTP | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_NOTIFY,
 	0)

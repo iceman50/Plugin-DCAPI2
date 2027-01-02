@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{95a5ff28-c1c7-4864-a033-2fbf3acc9409}</UUID>
 	<Name>Hub Sentinel</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>A toolkit for keeping your hubs pleasant: a flood guard, a watch list, a guard for what you send, and help for operators.
 

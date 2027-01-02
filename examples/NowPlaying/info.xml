@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{7d0d0254-7a2a-47e5-aaf7-7cfe11045fce}</UUID>
 	<Name>Now Playing</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>Tells a chat what you are listening to, on Windows and on Linux, whatever plays it.
 

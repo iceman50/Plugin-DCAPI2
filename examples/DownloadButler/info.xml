@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{1580b516-6f5c-4eea-bc1c-1a10b7d8cab9}</UUID>
 	<Name>Download Butler</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>Looks after the download queue.
 

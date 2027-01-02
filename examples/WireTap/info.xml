@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{f1dbe853-2408-48b8-a5d3-cf5977957702}</UUID>
 	<Name>Wire Tap</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>Shows the protocol lines your client sends and receives, in a tab: for learning the protocols and finding what is going wrong.
 

@@ -430,6 +430,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(ChatFilter, "{82b33619-6d66-49b1-a63c-0b0b6f8b3384}", "Chat Filter", "1.00",
+DCAPI2_PLUGIN(ChatFilter, "{82b33619-6d66-49b1-a63c-0b0b6f8b3384}", "Chat Filter", "1.01",
 	DCAPI2_CAP_CHAT_INTERCEPT | DCAPI2_CAP_HUB_READ | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_NOTIFY,
 	0)

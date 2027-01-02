@@ -427,6 +427,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(WireTap, "{f1dbe853-2408-48b8-a5d3-cf5977957702}", "Wire Tap", "1.00",
+DCAPI2_PLUGIN(WireTap, "{f1dbe853-2408-48b8-a5d3-cf5977957702}", "Wire Tap", "1.01",
 	DCAPI2_CAP_NET_TAP | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_MENU,
 	0)

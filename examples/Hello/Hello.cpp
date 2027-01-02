@@ -141,6 +141,6 @@ private:
 }
 
 // The UUID is this plugin's identity: it must be the one in info.xml, and a plugin of your own needs a new one.
-DCAPI2_PLUGIN(Hello, "{3f5c1b78-6a2e-4d49-9a1f-8c2b7e5d0a14}", "Hello", "1.00",
+DCAPI2_PLUGIN(Hello, "{3f5c1b78-6a2e-4d49-9a1f-8c2b7e5d0a14}", "Hello", "1.01",
 	DCAPI2_CAP_CHAT_READ | DCAPI2_CAP_CHAT_WRITE | DCAPI2_CAP_HUB_READ | DCAPI2_CAP_UI_MENU | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_NOTIFY,
 	0)

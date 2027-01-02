@@ -301,6 +301,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(StatsLogger, "{45e5b0f1-bdf3-4b87-a5bd-353a55b5d47f}", "Stats Logger", "1.00",
+DCAPI2_PLUGIN(StatsLogger, "{45e5b0f1-bdf3-4b87-a5bd-353a55b5d47f}", "Stats Logger", "1.01",
 	DCAPI2_CAP_CORE_STATS | DCAPI2_CAP_CHAT_WRITE,
 	0)

@@ -848,6 +848,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(NowPlaying, "{7d0d0254-7a2a-47e5-aaf7-7cfe11045fce}", "Now Playing", "1.00",
+DCAPI2_PLUGIN(NowPlaying, "{7d0d0254-7a2a-47e5-aaf7-7cfe11045fce}", "Now Playing", "1.01",
 	DCAPI2_CAP_CHAT_WRITE | DCAPI2_CAP_HUB_READ | DCAPI2_CAP_UI_MENU | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_NOTIFY | DCAPI2_CAP_HTTP,
 	0)

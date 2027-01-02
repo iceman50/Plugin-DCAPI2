@@ -444,6 +444,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(DownloadButler, "{1580b516-6f5c-4eea-bc1c-1a10b7d8cab9}", "Download Butler", "1.00",
+DCAPI2_PLUGIN(DownloadButler, "{1580b516-6f5c-4eea-bc1c-1a10b7d8cab9}", "Download Butler", "1.01",
 	DCAPI2_CAP_QUEUE_READ | DCAPI2_CAP_QUEUE_WRITE | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_NOTIFY,
 	0)

@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{45e5b0f1-bdf3-4b87-a5bd-353a55b5d47f}</UUID>
 	<Name>Stats Logger</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>Keeps a history of how the client is doing, and tells you how it is doing when asked.
 

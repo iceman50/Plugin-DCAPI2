@@ -1814,4 +1814,4 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(Workbench, kUuid, "DCAPI2 Workbench", "1.00", kCaps, 0)
+DCAPI2_PLUGIN(Workbench, kUuid, "DCAPI2 Workbench", "1.01", kCaps, 0)

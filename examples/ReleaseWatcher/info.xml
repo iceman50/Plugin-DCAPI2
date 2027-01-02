@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{e48949d1-a466-443e-8ede-952e9fc5a172}</UUID>
 	<Name>Release Watcher</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>Tells you when a project you use puts out a new release on GitHub.
 

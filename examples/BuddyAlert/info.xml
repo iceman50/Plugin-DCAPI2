@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{6dff9936-8c34-4eee-b098-fc4520149ada}</UUID>
 	<Name>Buddy Alert</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>Tells you when someone on your buddy list comes online, in any hub you are in.
 

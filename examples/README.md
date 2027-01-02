@@ -73,6 +73,12 @@ three entry points leave the library), and a target that packs the `.dcext2`. [`
 | `mini_json.hpp` | A strict JSON reader for what `http_get` brings back: depth and size limits, no reading past the end. |
 | `make_sounds.py` | Writes the two short sounds (`buddy.wav`, `done.wav`) from nothing, so that they have no source other than the script. |
 
+## Versions
+
+- **1.01** (2027-01-02): the author named in all eleven packages is now iceman50 instead of NoxDC++. That is the reason for the new version, and the only change: the plugins do what they did
+  before, and keep their settings.
+- **1.00** (2027-01-01): the first release.
+
 ## Rules all of them follow
 
 These are the rules of the guide, applied; they are the part to copy.
@@ -105,9 +111,9 @@ AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer on Linux. The t
 stand-in does and does not do. The sanitizer runs were made with a build of the same sources and are not part of the CMake setup. Each packaged manifest was checked against `schemas/dcext2.xsd` and by `tools/dcext2-pack.py`; every
 capability a manifest lists is one the plugin's calls were checked against, and the library's capability mask equals the manifest's.
 
-- **In a real host they have been started, and little more.** All eleven packages of version 1.00 load in one on Windows with everything they ask for, and
-  `/api selftest` of the Workbench says 109 passed, 0 failed, 2 skipped. What each plugin does has been tried with the stand-in only, and on Linux none of the packages has
-  been loaded in one yet. Install them in a test profile first.
+- **In a real host they have been started, and little more.** All eleven packages of version 1.01 start and stop in one on Windows and on Linux (Debian) with everything they ask for, and
+  `/api selftest` of the Workbench said 109 passed, 0 failed, 2 skipped on Windows with version 1.00. Apart from adding a buddy and the alert for one, what each plugin does has been tried with the
+  stand-in only. Install them in a test profile first.
 - **Now Playing has been checked less against the real thing than the others, because its other half is other programs.** The sources were run against stand-ins: a fake MPRIS
   player on a private D-Bus daemon (the D-Bus client was also fuzzed with six million damaged messages under sanitizers), fake VLC and MPD servers on a local port, a pretend
   Winamp and pretend player windows (`tests/fake_winplayer.cpp`, Windows), and files. The title formats of foobar2000, VLC, MPC-HC, mpv, PotPlayer and Spotify (the `windows`

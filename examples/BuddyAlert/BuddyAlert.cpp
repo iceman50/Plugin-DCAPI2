@@ -359,6 +359,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(BuddyAlert, "{6dff9936-8c34-4eee-b098-fc4520149ada}", "Buddy Alert", "1.00",
+DCAPI2_PLUGIN(BuddyAlert, "{6dff9936-8c34-4eee-b098-fc4520149ada}", "Buddy Alert", "1.01",
 	DCAPI2_CAP_HUB_READ | DCAPI2_CAP_UI_MENU | DCAPI2_CAP_UI_VIEW | DCAPI2_CAP_UI_NOTIFY,
 	0)

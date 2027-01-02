@@ -356,6 +356,6 @@ private:
 
 } // namespace
 
-DCAPI2_PLUGIN(ChatHighlighter, "{ae66e769-869a-47ae-b4e8-10497b701a9e}", "Chat Highlighter", "1.00",
+DCAPI2_PLUGIN(ChatHighlighter, "{ae66e769-869a-47ae-b4e8-10497b701a9e}", "Chat Highlighter", "1.01",
 	DCAPI2_CAP_CHAT_INTERCEPT | DCAPI2_CAP_HUB_READ,
 	0)

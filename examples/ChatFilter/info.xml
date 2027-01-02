@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{82b33619-6d66-49b1-a63c-0b0b6f8b3384}</UUID>
 	<Name>Chat Filter</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>Keeps the chat you read free of what you do not want to read, and keeps a record of what it hid.
 

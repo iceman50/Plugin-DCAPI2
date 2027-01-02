@@ -7,7 +7,7 @@
 	<ApiVersion>2.0</ApiVersion>
 	<UUID>{4fde428b-697f-4ba4-bea6-a075181c6c3b}</UUID>
 	<Name>DCAPI2 Workbench</Name>
-	<Version>1.00</Version>
+	<Version>1.01</Version>
 	<Author>iceman50</Author>
 	<Description>A tool for people who write plugins: every part of the plugin API at the end of a command, and a check that the program answers as the API says.
 
