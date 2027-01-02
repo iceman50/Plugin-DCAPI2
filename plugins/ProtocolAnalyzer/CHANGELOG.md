@@ -50,7 +50,9 @@ legacy history.
 - Ported from DC++ plugin API 8 to DCAPI2 2.0. The package is a `.dcext2` file.
 - Messages are analyzed, and the log is written, on a thread of the plugin's own.
   Neither the program nor the window waits for it, and capture and the log go on
-  while there is no window.
+  while there is no window. When its queue is full, the plugin waits up to a second
+  for room before it drops a message, so the login at a hub with thousands of users
+  is captured whole.
 - The plugin asks for the least that works: `net.tap`, `hub.read`, `hub.control`
   (only for `/raw`), `ui.menu`, and `ui.notify`. It does not ask for
   `net.tap.credentials`, so the program removes credentials before the plugin sees a
@@ -62,12 +64,16 @@ legacy history.
   earlier releases are not migrated.
 - The window opens when the program reports that its interface is ready, if it was
   open the last time. A program without windows can still write the log file.
-- NMDC lines are converted to UTF-8 from the character set that the hub uses, and
-  the language of the XML catalog follows that of the program.
+- NMDC lines are converted to UTF-8 from the character set that the hub uses, by its
+  usual name (`windows-1251`) or the one that the program has for it
+  (`1251 (ANSI - Cyrillic)`). The language of the XML catalog follows that of the
+  program.
 - Bloom-filter bytes are no longer guessed to be "the next message after the
   `HSND`": the program flags them as binary, and the plugin pairs that payload with
   the `HSND blom` line that announced it on the same hub connection. A flagged
-  payload that nothing announced is shown as an opaque `BINARY-DATA` row.
+  payload that nothing announced is shown as an opaque `BINARY-DATA` row. An NMDC
+  search result (`$SR`) in a datagram is analyzed as text, although the program flags
+  it as binary because of the `0x05` between its parts.
 - `/raw` refuses a `|` unless the hub is known to be ADC, and never writes the text
   it sends to the log.
 - The same warning is given once for each message, so that one mistake made hundreds

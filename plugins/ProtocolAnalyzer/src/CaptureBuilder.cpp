@@ -12,6 +12,8 @@
 
 #include <dcapi2.hpp>
 
+#include <algorithm>
+#include <string_view>
 #include <utility>
 
 namespace protocol_analyzer {
@@ -36,6 +38,18 @@ const char* transportLabel(const dcapi2_net_event& net) noexcept {
 	}
 }
 
+/**
+ * Whether a datagram is a search result of NMDC. The host calls every datagram
+ * with a control character in it binary, and this one always has some: 0x05 is
+ * between its parts.
+ */
+bool isSearchResult(std::string_view bytes) noexcept {
+	return bytes.substr(0, 4) == "$SR " && std::none_of(bytes.begin(), bytes.end(), [](char c) {
+		const auto byte = static_cast<unsigned char>(c);
+		return byte < 0x20 && byte != 0x05 && byte != '\t' && byte != '\n' && byte != '\r';
+	});
+}
+
 } // unnamed namespace
 
 bool isNetworkEvent(int32_t event) noexcept {
@@ -49,8 +63,8 @@ bool buildCaptureEvent(int32_t event, const dcapi2_net_event& net,
 		return false;
 	}
 
-	const bool binary = (net.flags & DCAPI2_NETF_BINARY) != 0;
 	const auto bytes = dcapi2::view(net.payload);
+	const bool binary = (net.flags & DCAPI2_NETF_BINARY) != 0 && !(net.channel == DCAPI2_NET_UDP && isSearchResult(bytes));
 	// An empty line on a hub or peer connection is a keep-alive, which the
 	// analyzer classifies; an empty datagram carries nothing to show.
 	if(!binary && bytes.empty() && net.channel == DCAPI2_NET_UDP) {

@@ -75,7 +75,7 @@ PreferencesDialog::PreferencesDialog(Settings& values, const Theme& colors, Chan
 	setWindowTitle(QStringLiteral("Protocol Analyzer Preferences"));
 	setAttribute(Qt::WA_QuitOnClose, false);
 
-	auto* tabs = new QTabWidget();
+	tabs = new QTabWidget();
 	tabs->addTab(capturePage(), QStringLiteral("Capture"));
 	tabs->addTab(colorsPage(), QStringLiteral("Appearance"));
 
@@ -100,6 +100,18 @@ PreferencesDialog::~PreferencesDialog() {
 	// Widgets that go lose the focus first, and tell. Nobody listens any more.
 	for(auto* child : findChildren<QObject*>()) child->blockSignals(true);
 	delete chooser;
+}
+
+void PreferencesDialog::accept() {
+	applyLog();
+	if(!logProblem->isHidden()) {
+		// It would be gone with the window before anybody has read it.
+		tabs->setCurrentIndex(0);
+		log->setFocus(Qt::OtherFocusReason);
+		log->selectAll();
+		return;
+	}
+	QDialog::accept();
 }
 
 void PreferencesDialog::done(int result) {
@@ -152,8 +164,8 @@ QWidget* PreferencesDialog::capturePage() {
 			.arg(MAX_LOG_FILE_BYTES / (1024 * 1024)).arg(LOG_BACKUPS)));
 	logProblem = makeHint(QString());
 	logProblem->setForegroundRole(QPalette::WindowText);
-	logProblem->hide();
 	form->addRow(QString(), logProblem);
+	showLogProblem(settings.logProblem());
 
 	auto* sensitive = new QCheckBox(QStringLiteral("&Show sensitive values (disable redaction)"));
 	sensitive->setChecked(settings.showSensitive());
@@ -205,9 +217,13 @@ void PreferencesDialog::applyTimestamp() {
 void PreferencesDialog::applyLog() {
 	const auto typed = log->text().trimmed().toStdString();
 	const auto problem = settings.setLog(typed);
+	showLogProblem(problem);
+	if(problem.empty()) changed.capture();
+}
+
+void PreferencesDialog::showLogProblem(const std::string& problem) {
 	logProblem->setText(problem.empty() ? QString() : QStringLiteral("Not used: %1").arg(QString::fromStdString(problem)));
 	logProblem->setVisible(!problem.empty());
-	if(problem.empty()) changed.capture();
 }
 
 void PreferencesDialog::browse() {

@@ -109,6 +109,9 @@ struct Core {
 
 class AnalyzerPlugin final : public dcapi2::Plugin {
 public:
+	// (stop() has done this already, unless start() ended with an exception.)
+	~AnalyzerPlugin() override { release(); }
+
 	dcapi2_status start(dcapi2::Host& given) override {
 		hostHandle = &given;
 		const auto info = given.info();

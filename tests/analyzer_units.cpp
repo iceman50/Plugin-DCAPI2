@@ -2218,6 +2218,29 @@ void decoderTests(const std::filesystem::path& repository) {
 				"a binary payload on a hub connection keeps its direction, size and hub");
 		}
 		{
+			// NoxDC++ calls each datagram with a control character in it binary, and a search result of NMDC always has some.
+			const std::string encoding = "1251 (ANSI - Cyrillic)";
+			const std::string ip = "9.9.9.9";
+			const std::string found = "$SR Ivan dir\\\xF4.bin\x05" "1234 2/3\x05TTH:ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFA (127.0.0.1:411)|";
+			CaptureEvent out;
+			expect(buildCaptureEvent(DCAPI2_EV_NET_UDP_IN,
+					makeEvent(found, DCAPI2_NET_UDP, DCAPI2_PROTO_NMDC, DCAPI2_NETF_BINARY, encoding, ip), names, out) &&
+					!out.binary && out.message.find("dir\\\xD1\x84.bin\x05") != std::string::npos,
+				"a search result in a datagram is text, whatever the host calls it");
+			const auto result = analyze("UDP", out.message);
+			expect(result.command == "$SR" && result.status == protocol_analyzer::Status::Valid &&
+					result.safeMessage.find('\x05') == std::string::npos,
+				"and is analyzed as one");
+			const auto isBinary = [&](const std::string& payload, int32_t channel) {
+				return buildCaptureEvent(channel == DCAPI2_NET_UDP ? DCAPI2_EV_NET_UDP_IN : DCAPI2_EV_NET_PEER_IN,
+					makeEvent(payload, channel, DCAPI2_PROTO_NMDC, DCAPI2_NETF_BINARY, encoding, ip), names, out) && out.binary && out.message.empty();
+			};
+			expect(isBinary(found + '\x01', DCAPI2_NET_UDP) && isBinary(found + std::string(1, '\0'), DCAPI2_NET_UDP) &&
+					isBinary("$SRx\x05", DCAPI2_NET_UDP) && isBinary("$S", DCAPI2_NET_UDP) && isBinary("", DCAPI2_NET_UDP) &&
+					isBinary("\x05$SR a", DCAPI2_NET_UDP) && isBinary(found, DCAPI2_NET_PEER),
+				"no other binary payload is");
+		}
+		{
 			const std::string encoding = "utf-8";
 			const std::string ip = "9.9.9.9";
 			CaptureEvent out;
@@ -2728,7 +2751,160 @@ void engineTests() {
 		engine.configure(settings);
 		engine.write(makeCapture("IINF NIhub"));
 		expect(collect(engine, 1).logProblem.empty(), "and no longer once it is off");
+
+		settings.logPath = folder.file("missing/protocol.log");
+		engine.configure(settings);
+		engine.write(makeCapture("IINF NIhub"));
+		expect(!collect(engine, 1).logProblem.empty(), "the log has a problem again");
+		engine.addHostDrops(1);
+		CaptureEngine::Batch after;
+		for(const auto until = std::chrono::steady_clock::now() + 5s; after.dropped != 1 && std::chrono::steady_clock::now() < until;) {
+			std::this_thread::sleep_for(2ms);
+			after = engine.take();
+		}
+		std::this_thread::sleep_for(250ms);
+		expect(after.dropped == 1 && !engine.take().logProblem.empty(), "a loss of messages does not make the log good");
 	}
+}
+
+/** A hub tells of all its users at once: that is more than the queue takes, and nothing of it may be lost. */
+void fullQueueTests() {
+	using protocol_analyzer::CaptureEngine;
+	using namespace std::chrono_literals;
+	using Clock = std::chrono::steady_clock;
+	{
+		const TemporaryFolder folder("dcapi2-test-analyzer-burst");
+		CaptureEngine engine;
+		CaptureEngine::Settings settings;
+		settings.queueMessages = 64;
+		settings.logPath = folder.file("burst.log");
+		engine.configure(settings);
+		engine.start({});
+		const auto started = Clock::now();
+		for(int i = 0; i < 15000; ++i) {
+			engine.write(makeCapture("BINF AAAB NIuser" + std::to_string(i)));
+		}
+		const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started);
+		engine.stop();
+		const auto got = engine.take();
+		expect(got.messages.size() == 15000 && got.dropped == 0 && got.evicted == 0 && got.messages.back().number == 14999,
+			"a burst far beyond the queue arrives whole");
+		std::cout << "a burst of 15000 through a queue of 64 took " << took.count() << " ms\n";
+	}
+	{
+		// The thread is held up, as by a disk that does not answer.
+		std::atomic<bool> held { true };
+		std::atomic<int> told { 0 }, cameBack { 0 };
+		CaptureEngine engine;
+		CaptureEngine::Settings settings;
+		settings.queueMessages = 64;
+		engine.configure(settings);
+		engine.start([&] {
+			++told;
+			while(held) {
+				std::this_thread::sleep_for(1ms);
+			}
+			++cameBack;
+		});
+		engine.write(makeCapture("IINF NIhub"));
+		for(const auto until = Clock::now() + 5s; told == 0 && Clock::now() < until;) {
+			std::this_thread::sleep_for(1ms);
+		}
+		for(int i = 0; i < 64; ++i) {
+			engine.write(makeCapture("IINF NIhub"));
+		}
+		auto before = Clock::now();
+		engine.write(makeCapture("IINF NIhub"));
+		const auto first = Clock::now() - before;
+		before = Clock::now();
+		for(int i = 0; i < 1000; ++i) {
+			engine.write(makeCapture("IINF NIhub"));
+		}
+		const auto others = Clock::now() - before;
+		expect(first >= 900ms && first < 3s, "with no room, it waits for some, but not for long");
+		expect(others < 900ms, "and waits no second time while nothing moves");
+		expect(engine.take().dropped == 1001, "what found no room is counted");
+
+		// Once it goes on, so does the waiting. And who waits is let go at once when the engine stops.
+		held = false;
+		for(const auto until = Clock::now() + 5s; cameBack < 2 && Clock::now() < until;) {
+			std::this_thread::sleep_for(1ms);
+		}
+		expect(engine.take().messages.size() == 64, "what had found room is there");
+		held = true;
+		told = 0;
+		engine.write(makeCapture("IINF NIhub"));
+		for(const auto until = Clock::now() + 5s; told == 0 && Clock::now() < until;) {
+			std::this_thread::sleep_for(1ms);
+		}
+		for(int i = 0; i < 64; ++i) {
+			engine.write(makeCapture("IINF NIhub"));
+		}
+		std::atomic<bool> writing { false };
+		Clock::duration waited {};
+		std::thread writer([&] {
+			writing = true;
+			const auto from = Clock::now();
+			engine.write(makeCapture("IINF NIhub"));
+			waited = Clock::now() - from;
+		});
+		while(!writing) {
+			std::this_thread::sleep_for(1ms);
+		}
+		std::this_thread::sleep_for(100ms);
+		std::thread stopper([&] { engine.stop(); });
+		writer.join();
+		held = false;
+		stopper.join();
+		expect(waited >= 50ms && waited < 800ms, "who waits for room is let go when the engine stops");
+	}
+}
+
+/** The names that the charsets of hubs have in NoxDC++: those of Windows, with the number of the code page in front, and locales. */
+void charsetNameTests() {
+	using protocol_analyzer::convertToUtf8;
+	// (Its whole list.)
+	const std::pair<const char*, const char*> names[] = {
+		{ "437 (OEM - United States)", "cp437" }, { "720 (Arabic - DOS)", "cp720" }, { "737 (OEM - Greek 437G)", "cp737" },
+		{ "775 (OEM - Baltic)", "cp775" }, { "850 (OEM - Multilingual Latin I)", "cp850" }, { "852 (OEM - Latin II)", "cp852" },
+		{ "855 (OEM - Cyrillic)", "cp855" }, { "857 (OEM - Turkish)", "cp857" }, { "858 (OEM - Multilingual Latin I + Euro)", "cp858" },
+		{ "862 (OEM - Hebrew)", "cp862" }, { "866 (OEM - Russian)", "cp866" }, { "874 (ANSI/OEM - Thai)", "tis-620" },
+		{ "932 (ANSI/OEM - Japanese Shift-JIS)", "shift_jis" }, { "936 (ANSI/OEM - Simplified Chinese GBK)", "gbk" },
+		{ "949 (ANSI/OEM - Korean)", "euc-kr" }, { "950 (ANSI/OEM - Traditional Chinese Big5)", "big5" },
+		{ "1250 (ANSI - Central Europe)", "windows-1250" }, { "1251 (ANSI - Cyrillic)", "windows-1251" }, { "1252 (ANSI - Latin I)", "windows-1252" },
+		{ "1253 (ANSI - Greek)", "windows-1253" }, { "1254 (ANSI - Turkish)", "windows-1254" }, { "1255 (ANSI - Hebrew)", "windows-1255" },
+		{ "1256 (ANSI - Arabic)", "windows-1256" }, { "1257 (ANSI - Baltic)", "windows-1257" }, { "1258 (ANSI/OEM - Vietnam)", "windows-1258" },
+		{ "20866 (Russian - KOI8)", "koi8-r" }, { "21866 (Ukrainian - KOI8-U)", "koi8-u" }, { "28591 (ISO 8859-1 Latin I)", "iso-8859-1" },
+		{ "28592 (ISO 8859-2 Central Europe)", "iso-8859-2" }, { "28595 (ISO 8859-5 Cyrillic)", "iso-8859-5" }, { "28597 (ISO 8859-7 Greek)", "iso-8859-7" },
+		{ "28599 (ISO 8859-9 Turkish)", "iso-8859-9" }, { "28605 (ISO 8859-15 Latin 9)", "iso-8859-15" }, { "51932 (EUC - Japanese)", "euc-jp" },
+		{ "51949 (EUC - Korean)", "euc-kr" }, { "54936 (GB18030 Simplified Chinese)", "gb18030" }, { "51936", "gb2312" }
+	};
+	const std::string bytes = "$Chat \xC4\xE3\xBA\xC3 \xE0\xE1 end";
+	bool right = true;
+	for(const auto& [name, label] : names) {
+		bool recognized = false, known = false;
+		const auto text = convertToUtf8(bytes, name, &recognized);
+		if(!recognized || text != convertToUtf8(bytes, label, &known) || !known || !isValidUtf8(text) || text.compare(0, 6, "$Chat ") != 0) {
+			right = false;
+			std::cerr << "charset name not understood: " << name << '\n';
+		}
+	}
+	expect(right, "every charset that the program offers is known by its name there");
+
+	const std::string privet = "\xCF\xF0\xE8\xE2\xE5\xF2", inUtf8 = "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82";
+	for(const auto* name : { "1251 (ANSI - Cyrillic)", "1251", "Russian_Russia.1251", ".1251", "windows-1251", "CP1251" }) {
+		expect(convertToUtf8(privet, name) == inUtf8, "a code page is known by its number");
+	}
+	for(const auto* name : { "65001 (UTF-8)", "65001", "English_United States.utf8", "English_United States.65001", "en_US.UTF-8", "UTF-8", "utf8", "" }) {
+		bool recognized = false;
+		expect(convertToUtf8(inUtf8, name, &recognized) == inUtf8 && recognized, "UTF-8 is known by all of its names");
+	}
+	for(const auto* name : { "1251x", "1251.5", " 1251", "99999", "1", "4294968547", "x.", ".", "a.1251 b", "a.b1251", "(1251)" }) {
+		bool recognized = true;
+		expect(convertToUtf8("\xE9", name, &recognized) == "\xC3\xA9" && !recognized, "what only looks like a code page is none");
+	}
+	bool recognized = false;
+	expect(convertToUtf8("text", "ANSI_X3.4-1968", &recognized) == "text" && recognized, "the charset of the C locale is ASCII");
 }
 
 /** What a stranger sends must not get past the three promises of the decoder: nothing in the result can start a new line or turn the text
@@ -2806,10 +2982,12 @@ int main(int argc, char** argv) {
 	decoderTests(argv[1]);
 	hostileLineTests();
 	charsetTests();
+	charsetNameTests();
 	posixLogPathTests();
 	timestampTests();
 	logFileTests();
 	engineTests();
+	fullQueueTests();
 	std::cout << (failures ? "FAILED" : "ok") << ": " << checks << " checks, " << failures << " failures\n";
 	return failures ? 1 : 0;
 }

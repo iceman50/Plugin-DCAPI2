@@ -78,8 +78,10 @@ constexpr CharsetEntry CHARSETS[] = {
 	{ "iso885915", 28605, "ISO-8859-15" }, { "latin9", 28605, "ISO-8859-15" },
 	{ "koi8r", 20866, "KOI8-R" }, { "koi8u", 21866, "KOI8-U" },
 	{ "cp437", 437, "CP437" }, { "ibm437", 437, "CP437" },
+	{ "cp720", 720, "CP720" }, { "cp737", 737, "CP737" }, { "cp775", 775, "CP775" },
 	{ "cp850", 850, "CP850" }, { "ibm850", 850, "CP850" },
 	{ "cp852", 852, "CP852" }, { "cp855", 855, "CP855" },
+	{ "cp857", 857, "CP857" }, { "cp858", 858, "CP858" }, { "cp862", 862, "CP862" },
 	{ "cp866", 866, "CP866" }, { "ibm866", 866, "CP866" },
 	{ "gbk", 936, "GBK" }, { "gb2312", 936, "GBK" }, { "cp936", 936, "GBK" },
 	{ "gb18030", 54936, "GB18030" },
@@ -89,9 +91,54 @@ constexpr CharsetEntry CHARSETS[] = {
 	{ "euckr", 949, "UHC" }, { "cp949", 949, "UHC" },
 	{ "tis620", 874, "TIS-620" }, { "windows874", 874, "TIS-620" },
 	{ "cp874", 874, "TIS-620" },
-	{ "usascii", 20127, "ASCII" }, { "ascii", 20127, "ASCII" },
+	{ "usascii", 20127, "ASCII" }, { "ascii", 20127, "ASCII" }, { "ansix3.41968", 20127, "ASCII" },
 	{ "macintosh", 10000, "MACINTOSH" }, { "macroman", 10000, "MACINTOSH" }
 };
+
+/*
+ * The code page in a name of the kind that Windows and the settings of a program
+ * have: "1251", "1251 (ANSI - Cyrillic)", or a locale ("English_England.1252").
+ * 0 when it is none.
+ */
+unsigned codePageOf(std::string_view label) noexcept {
+	if(label.empty()) {
+		return 0;
+	}
+	auto digits = label.substr(0, label.find(' '));
+	if(digits.empty() || digits.front() < '0' || digits.front() > '9') {
+		const auto dot = label.rfind('.');
+		if(dot == std::string_view::npos) {
+			return 0;
+		}
+		digits = label.substr(dot + 1);
+	}
+	if(digits.empty() || digits.size() > 5) {
+		return 0;
+	}
+	unsigned page = 0;
+	for(const char c : digits) {
+		if(c < '0' || c > '9') {
+			return 0;
+		}
+		page = page * 10 + static_cast<unsigned>(c - '0');
+	}
+	// The numbers that MultiByteToWideChar does not know, by those of the same text.
+	switch(page) {
+	case 51932: return 20932;
+	case 51936: return 936;
+	case 51949: return 949;
+	default: return page;
+	}
+}
+
+constexpr unsigned UTF8_CODE_PAGE = 65001;
+
+bool isUtf8Label(std::string_view label) {
+	const auto dot = label.rfind('.');
+	// (A locale can end in it: "en_US.UTF-8".)
+	return canonicalCharset(label) == "utf8" || codePageOf(label) == UTF8_CODE_PAGE ||
+		(dot != std::string_view::npos && canonicalCharset(label.substr(dot + 1)) == "utf8");
+}
 
 const CharsetEntry* findEntry(std::string_view label) noexcept {
 	try {
@@ -99,6 +146,13 @@ const CharsetEntry* findEntry(std::string_view label) noexcept {
 		for(const auto& entry : CHARSETS) {
 			if(canonical == entry.label) {
 				return &entry;
+			}
+		}
+		if(const auto page = codePageOf(label)) {
+			for(const auto& entry : CHARSETS) {
+				if(page == entry.codePage) {
+					return &entry;
+				}
 			}
 		}
 	} catch(...) {
@@ -316,8 +370,7 @@ std::string convertToUtf8(std::string_view bytes, std::string_view charset,
 	if(bytes.empty()) {
 		return std::string();
 	}
-	const auto canonical = canonicalCharset(charset);
-	if(canonical.empty() || canonical == "utf8") {
+	if(canonicalCharset(charset).empty() || isUtf8Label(charset)) {
 		return std::string(bytes);
 	}
 	const auto* entry = findEntry(charset);

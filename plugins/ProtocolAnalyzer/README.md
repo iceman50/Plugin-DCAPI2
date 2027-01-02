@@ -45,7 +45,8 @@ Ctrl+C, Ctrl+A, Delete, and Ctrl+F for the search field.
 
 **The line at the bottom** counts what is shown, captured, evicted (too old to keep) and dropped (it came faster than it could be analyzed).
 
-A payload that the program marks as binary is never turned into text. It gets a row with its size. A Bloom filter is matched with the `HSND blom` that announced it.
+A payload that the program marks as binary is never turned into text. It gets a row with its size. A Bloom filter is matched with the `HSND blom` that announced it. The one exception is a search result
+of NMDC (`$SR`) in a datagram: the program calls it binary because of the control characters between its parts, but it is text.
 
 ## Preferences
 
@@ -92,7 +93,8 @@ Everything has a limit:
 | Path of the log file | 240 bytes on Windows, 1,024 on Linux |
 | `protocol-definitions.xml` | 1 MiB |
 
-Messages beyond the limits for waiting are dropped and counted. Of the messages that are kept, the oldest go first.
+When as many messages wait as may, the plugin takes the next one only when there is room again, and the program keeps the others for it meanwhile. So all users of a large hub are there after a login. If there
+is no room for a second, messages are dropped and counted until there is. Of the messages that are kept, the oldest go first.
 
 ## Build it
 

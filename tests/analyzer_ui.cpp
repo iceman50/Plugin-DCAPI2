@@ -790,6 +790,13 @@ void preferencesTests(const std::filesystem::path& folder) {
 	bool said = false;
 	for(auto* label : dialog.findChildren<QLabel*>()) said = said || (label->isVisible() && label->text().startsWith(QStringLiteral("Not used: ")));
 	CHECK(said);
+	// Done does not pass over it: the window would be gone with what it says.
+	dialog.findChild<QTabWidget*>()->setCurrentIndex(1);
+	findText<QPushButton>(dialog, "Done")->click();
+	CHECK(dialog.isVisible());
+	CHECK_EQ(dialog.findChild<QTabWidget*>()->currentIndex(), 0);
+	CHECK(dialog.focusWidget() == log);
+	CHECK_EQ(log->text(), QStringLiteral("../up.log"));
 	log->clear();
 	Q_EMIT log->editingFinished();
 	CHECK(bench.settings.log().empty());
@@ -850,6 +857,50 @@ void preferencesTests(const std::filesystem::path& folder) {
 	}
 	CHECK(dialog.findChild<QFileDialog*>() != nullptr);
 	settle(20);
+}
+
+/** The ways out of the preferences, and a log file that was stored on another system. */
+void leavePreferencesTests() {
+	const auto openOne = [](Bench& bench) {
+		bench.window->openPreferences();
+		auto* dialog = bench.window->findChild<QDialog*>();
+		CHECK(dialog && dialog->isVisible());
+		return dialog;
+	};
+	const auto complains = [](QDialog& dialog) {
+		for(auto* label : dialog.findChildren<QLabel*>()) {
+			if(label->isVisible() && label->text().startsWith(QStringLiteral("Not used: "))) return true;
+		}
+		return false;
+	};
+	const auto isGone = [](Bench& bench) { return until([&] { return bench.window->findChild<QDialog*>() == nullptr; }); };
+
+	forget();
+	{
+		std::lock_guard<std::mutex> lock(storage.mutex);
+		storage.values["log"] = std::string("../elsewhere.log");
+	}
+	Bench bench;
+	bench.window->reveal(true);
+	auto* dialog = openOne(bench);
+	CHECK(complains(*dialog));
+	findText<QPushButton>(*dialog, "Done")->click();
+	CHECK(dialog->isVisible());
+	dialog->reject();
+	CHECK(isGone(bench));
+
+	dialog = openOne(bench);
+	QLineEdit* log = nullptr;
+	for(auto* edit : dialog->findChildren<QLineEdit*>()) if(edit->placeholderText() == QLatin1String("No log file")) log = edit;
+	CHECK(log != nullptr);
+	log->clear();
+	findText<QPushButton>(*dialog, "Done")->click();
+	CHECK(isGone(bench));
+	CHECK(bench.settings.log().empty());
+	dialog = openOne(bench);
+	CHECK(!complains(*dialog));
+	findText<QPushButton>(*dialog, "Done")->click();
+	CHECK(isGone(bench));
 }
 
 void stopTests() {
@@ -956,6 +1007,7 @@ int main(int argc, char** argv) {
 	const std::pair<const char*, std::function<void ()>> tests[] = {
 		{ "filter", filterTests }, { "model", modelTests }, { "inspector", inspectorTests }, { "settings", settingsTests },
 		{ "window", [] { windowTests(false); } }, { "copy limit", copyLimitTests }, { "preferences", [&] { preferencesTests(folder); } },
+		{ "leaving the preferences", leavePreferencesTests },
 		{ "stop", stopTests }, { "speed", speedTest },
 		// The last one: it changes the look of the application.
 		{ "own window", [] { windowTests(true); } }

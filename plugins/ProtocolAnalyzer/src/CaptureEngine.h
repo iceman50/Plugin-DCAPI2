@@ -53,9 +53,10 @@ struct CapturedMessage {
  * Takes what the program sends and receives, and makes messages of it that can be shown.
  *
  * The thread of the host only puts an event in a queue (write()). A thread of the engine analyzes it, writes the log, and
- * keeps the result until somebody takes it (take()). So neither the host nor the window ever waits for an analysis, and capture
- * goes on while there is no window. Every step has a limit: what does not fit in the queue is counted and dropped, and of
- * the results the oldest go first.
+ * keeps the result until somebody takes it (take()). So neither the program nor the window ever waits for an analysis, and capture
+ * goes on while there is no window. Every step has a limit. When the queue is full, write() waits a moment for room, and the host's own
+ * queue takes what comes meanwhile (a hub with thousands of users tells of all of them at once). What finds no room then is counted and
+ * dropped, and of the results the oldest go first.
  */
 class CaptureEngine {
 public:
@@ -90,7 +91,7 @@ public:
 	void stop();
 
 	void configure(const Settings& settings);
-	/** Take one event. It never waits for more than the lock. */
+	/** Take one event. With a full queue it waits for room, a second at most, and not again until there was some. */
 	void write(CaptureEvent event);
 	/** The host had to drop events before they got here. */
 	void addHostDrops(uint64_t events);
@@ -113,10 +114,13 @@ private:
 	CapturedMessage analyzeOne(const Pending& pending, const Settings& now);
 
 	std::mutex mutex;
-	std::condition_variable wake;
+	/** For the thread: there is something to do. For write(): there is room in the queue. */
+	std::condition_variable wake, room;
 	std::thread thread;
 	std::function<void ()> news;
-	bool stopping = false;
+	bool running = false, stopping = false;
+	/** write() waits for room; it did so in vain. */
+	bool crowded = false, stuck = false;
 
 	Settings settings;
 	std::deque<Pending> queue;

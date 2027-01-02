@@ -12,6 +12,7 @@
 #include <QPointer>
 
 #include <functional>
+#include <string>
 
 class QCheckBox;
 class QComboBox;
@@ -19,6 +20,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QTabWidget;
 
 namespace protocol_analyzer {
 
@@ -41,6 +43,8 @@ public:
 	void retheme();
 
 protected:
+	/** With a log file that cannot be used it stays open, and says so. */
+	void accept() override;
 	void done(int result) override;
 
 private:
@@ -49,6 +53,7 @@ private:
 
 	void applyTimestamp();
 	void applyLog();
+	void showLogProblem(const std::string& problem);
 	void showTimestamp();
 	void browse();
 
@@ -61,6 +66,7 @@ private:
 	const Theme& theme;
 	const Changed changed;
 
+	QTabWidget* tabs = nullptr;
 	QLineEdit* timestamp = nullptr;
 	QLabel* timestampExample = nullptr;
 	QLineEdit* log = nullptr;

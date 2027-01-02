@@ -175,6 +175,50 @@ TEST(traffic_goes_to_the_log) {
 	CHECK_STOPPED_CLEANLY(w.m);
 }
 
+TEST(what_the_real_program_sends) {
+	// NoxDC++ gives a charset the name that Windows has for it, and calls a datagram binary as soon as there is a control character in it.
+	World w;
+	w.logTo("traffic.log");
+	w.startOk();
+	NetMsg n;
+	n.hub = w.hub;
+	n.protocol = DCAPI2_PROTO_NMDC;
+	n.encoding = "1251 (ANSI - Cyrillic)";
+	n.payload = "<\xC1\xEE\xF2> \xCF\xF0\xE8\xE2\xE5\xF2";
+	w.m.net(n);
+	n.encoding = "65001 (UTF-8)";
+	n.payload = "<Bob> Gr\xC3\xBC\xC3\x9F" "e";
+	w.m.net(n);
+	n.event = DCAPI2_EV_NET_UDP_IN;
+	n.channel = DCAPI2_NET_UDP;
+	n.hub = 0;
+	n.protocol = DCAPI2_PROTO_UNKNOWN;
+	n.flags = DCAPI2_NETF_BINARY;
+	n.encoding = "English_United States.1252";
+	n.payload = "$SR Alice caf\xE9.bin\x05" "1234 2/3\x05TTH:ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFA (127.0.0.1:411)|";
+	w.m.net(n);
+	n.payload = "\x01\x02\x03";
+	w.m.net(n);
+	CHECK(w.logged("3-byte binary payload"));
+	const auto text = w.logText();
+	CHECK_CONTAINS(text, "<\xD0\x91\xD0\xBE\xD1\x82> \xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82");
+	CHECK_CONTAINS(text, "<Bob> Gr\xC3\xBC\xC3\x9F" "e");
+	CHECK_CONTAINS(text, "$SR Alice caf\xC3\xA9.bin");
+	CHECK(text.find('\x05') == string::npos);
+
+	// A hub with many users tells of all of them at once.
+	for(int i = 0; i < 6000; ++i) w.hubIn("BINF AAAC NIuser" + to_string(i) + ".");
+	w.m.sync();
+	CHECK(w.logged("NIuser5999."));
+	const auto all = w.logText();
+	size_t users = 0;
+	for(size_t at = 0; (at = all.find("NIuser", at)) != string::npos; ++at) ++users;
+	CHECK_EQ(users, size_t(6000));
+	CHECK_NO_MISTAKES(w.m);
+	w.m.stop();
+	CHECK_STOPPED_CLEANLY(w.m);
+}
+
 TEST(the_window_opens_as_it_was_left) {
 	World w;
 	w.m.setConfigRaw("dialog", "0", 'b');

@@ -25,6 +25,8 @@ constexpr std::size_t MAX_PROTOCOL_BYTES = 32;
 constexpr std::size_t BATCH_MESSAGES = 256;
 /** How long the thread waits for more messages before it starts: the log is opened, and the window told, once for all of them. */
 constexpr auto GATHER_TIME = std::chrono::milliseconds(100);
+/** How long write() waits for room in the queue. The host gives a plugin that stops five seconds to come back from it. */
+constexpr auto ROOM_PATIENCE = std::chrono::seconds(1);
 /** How much text is written to the log at a time: well below the size at which a new file is started. */
 constexpr std::size_t LOG_PIECE_BYTES = 1024 * 1024;
 
@@ -68,8 +70,13 @@ CaptureEngine::~CaptureEngine() {
 void CaptureEngine::start(std::function<void ()> onNews) {
 	if(thread.joinable()) return;
 	news = std::move(onNews);
-	stopping = false;
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		stopping = stuck = false;
+	}
 	thread = std::thread([this] { run(); });
+	std::lock_guard<std::mutex> lock(mutex);
+	running = true;
 }
 
 void CaptureEngine::stop() {
@@ -77,18 +84,21 @@ void CaptureEngine::stop() {
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 		stopping = true;
+		running = false;
 		if(settings.logPath.empty()) {
 			queue.clear();
 			queuedBytes = 0;
 		}
 	}
 	wake.notify_all();
+	room.notify_all();
 	thread.join();
 }
 
 void CaptureEngine::configure(const Settings& next) {
 	std::lock_guard<std::mutex> lock(mutex);
 	settings = next;
+	room.notify_all();
 }
 
 void CaptureEngine::write(CaptureEvent event) {
@@ -105,9 +115,18 @@ void CaptureEngine::write(CaptureEvent event) {
 	pending.arrival = std::chrono::system_clock::now();
 	pending.observed = std::chrono::steady_clock::now();
 
-	std::lock_guard<std::mutex> lock(mutex);
+	std::unique_lock<std::mutex> lock(mutex);
+	const auto fits = [this, &pending] {
+		return queue.size() < settings.queueMessages && pending.bytes <= settings.queueBytes && queuedBytes <= settings.queueBytes - pending.bytes;
+	};
+	if(running && !stuck && pending.bytes <= settings.queueBytes && !fits()) {
+		crowded = true;
+		wake.notify_one();
+		stuck = !room.wait_for(lock, ROOM_PATIENCE, [this, &fits] { return stopping || fits(); });
+		crowded = false;
+	}
 	if(stopping) return;
-	if(queue.size() < settings.queueMessages && pending.bytes <= settings.queueBytes && queuedBytes <= settings.queueBytes - pending.bytes) {
+	if(fits()) {
 		pending.generation = generation;
 		queuedBytes += pending.bytes;
 		queue.push_back(std::move(pending));
@@ -154,7 +173,7 @@ void CaptureEngine::run() noexcept {
 	for(;;) {
 		wake.wait(lock, [this] { return stopping || !queue.empty() || (changed && !told); });
 		if(stopping && queue.empty()) return;
-		if(!stopping) wake.wait_for(lock, GATHER_TIME, [this] { return stopping || queue.size() >= BATCH_MESSAGES; });
+		if(!stopping) wake.wait_for(lock, GATHER_TIME, [this] { return stopping || crowded || queue.size() >= BATCH_MESSAGES; });
 
 		std::deque<Pending> batch;
 		while(!queue.empty() && batch.size() < BATCH_MESSAGES) {
@@ -162,15 +181,19 @@ void CaptureEngine::run() noexcept {
 			batch.push_back(std::move(queue.front()));
 			queue.pop_front();
 		}
+		stuck = false;
+		room.notify_all();
 		const auto now = settings;
 		const auto wanted = generation;
 		lock.unlock();
 
 		std::deque<std::pair<uint64_t, CapturedMessage>> results;
 		std::string forLog, problem;
+		bool logged = false;
 		uint64_t lost = 0;
 		const auto writeLog = [&] {
 			if(forLog.empty() || !problem.empty()) return;
+			logged = true;
 			problem = appendToLog(now.logPath, forLog);
 			forLog.clear();
 		};
@@ -213,7 +236,8 @@ void CaptureEngine::run() noexcept {
 			changed = true;
 		}
 		addSaturated(ready.dropped, lost);
-		if(ready.logProblem != problem) {
+		// (Nothing to write says nothing about the file.)
+		if((logged || now.logPath.empty()) && ready.logProblem != problem) {
 			ready.logProblem.swap(problem);
 			changed = true;
 		}
