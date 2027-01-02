@@ -7,7 +7,7 @@ The project uses a two-component public version, beginning with 1.00 after the
 Protocol Analyzer rebrand. Earlier DevPlugin releases are retained below as
 legacy history.
 
-## [1.03] - Unreleased
+## [1.03] - 2027-01-02
 
 ### Added
 
