@@ -17,6 +17,7 @@
 #include "QtRuntime.h"
 #include "Settings.h"
 #include "Theme.h"
+#include "Version.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -555,6 +556,7 @@ void windowTests(bool own) {
 	auto& window = *bench.window;
 	window.reveal(true);
 	CHECK(window.isVisible());
+	CHECK_EQ(window.windowTitle(), QStringLiteral("Protocol Analyzer ") + QLatin1String(VERSION));
 	CHECK(!window.testAttribute(Qt::WA_QuitOnClose));
 	settle();
 	// The inspector has its share of the window, whatever the height is.

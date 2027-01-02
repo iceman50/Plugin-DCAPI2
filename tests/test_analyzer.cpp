@@ -47,7 +47,9 @@ void settle(int time) {
 #ifndef _WIN32
 QWidget* findWindow() {
 	for(auto* widget : QApplication::topLevelWidgets()) {
-		if(widget->windowTitle() == QLatin1String("Protocol Analyzer")) return widget;
+		// (The title ends with the version. That of the preferences does not.)
+		const auto title = widget->windowTitle();
+		if(title.startsWith(QLatin1String("Protocol Analyzer ")) && title.back().isDigit()) return widget;
 	}
 	return nullptr;
 }
@@ -127,6 +129,9 @@ TEST(describe_and_start) {
 	CHECK_EQ(w.m.description().capabilities, w.m.manifestCaps());
 	w.startOk();
 	CHECK(until([&] { return w.isOpen(); }));
+#ifndef _WIN32
+	CHECK_EQ(findWindow()->windowTitle().toStdString(), "Protocol Analyzer " + w.m.manifestVersion);
+#endif
 	CHECK_EQ(w.m.subscriptions(), size_t(9));
 	CHECK_EQ(w.m.registeredCommands(), size_t(1));
 	CHECK_EQ(w.m.registeredMenus(), size_t(3));

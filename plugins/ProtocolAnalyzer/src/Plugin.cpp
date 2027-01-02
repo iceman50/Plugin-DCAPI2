@@ -31,6 +31,7 @@
 #include "QtRuntime.h"
 #include "Settings.h"
 #include "TextConv.h"
+#include "Version.h"
 
 #include <dcapi2.hpp>
 
@@ -306,6 +307,6 @@ private:
 
 } // unnamed namespace
 
-DCAPI2_PLUGIN(AnalyzerPlugin, "{b6bbc82c-dadf-447d-94c2-c1bc274e2e76}", "Protocol Analyzer", "1.03",
+DCAPI2_PLUGIN(AnalyzerPlugin, "{b6bbc82c-dadf-447d-94c2-c1bc274e2e76}", "Protocol Analyzer", protocol_analyzer::VERSION,
 	DCAPI2_CAP_NET_TAP | DCAPI2_CAP_HUB_READ | DCAPI2_CAP_HUB_CONTROL | DCAPI2_CAP_UI_MENU | DCAPI2_CAP_UI_NOTIFY,
 	0)

@@ -44,9 +44,10 @@ legacy history.
 - The plugin is now a part of the
   [Plugin-DCAPI2](https://github.com/iceman50/Plugin-DCAPI2) repository, and is built
   and packed with its CMake files.
-- The window is new, made with Qt 6 in place of DWT. On Windows, Qt is inside the
-  plugin and runs on a thread of its own, so the window never holds up the program.
-  On Linux the plugin shares the Qt of the program.
+- The window is new, made with Qt 6 in place of DWT, and its title has the version of
+  the plugin. On Windows, Qt is inside the plugin and runs on a thread of its own, so
+  the window never holds up the program. On Linux the plugin shares the Qt of the
+  program.
 - Ported from DC++ plugin API 8 to DCAPI2 2.0. The package is a `.dcext2` file.
 - Messages are analyzed, and the log is written, on a thread of the plugin's own.
   Neither the program nor the window waits for it, and capture and the log go on

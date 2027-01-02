@@ -10,6 +10,7 @@
 #include "Inspector.h"
 #include "MessageList.h"
 #include "PreferencesDialog.h"
+#include "Version.h"
 
 #include <QCheckBox>
 #include <QClipboard>
@@ -59,7 +60,7 @@ const char* documentationOf(const QString& protocol) {
 AnalyzerWindow::AnalyzerWindow(Settings& values, CaptureEngine& source, bool own) : settings(values), engine(source), ownApplication(own),
 	theme(values, own), model(theme)
 {
-	setWindowTitle(QStringLiteral("Protocol Analyzer"));
+	setWindowTitle(QStringLiteral("Protocol Analyzer %1").arg(QLatin1String(VERSION)));
 	QIcon icon;
 	for(const int size : { 16, 32 }) icon.addFile(QStringLiteral(":/protocol-analyzer/icon-%1.png").arg(size), QSize(size, size));
 	setWindowIcon(icon);
