@@ -660,7 +660,7 @@ static void test_vlc_source() {
 	FakeServer chunked_ok([](SockT c) {
 		FakeServer::read_until(c, "\r\n\r\n");
 		const string body = kVlcJson;
-		char size[16];
+		char size[24];
 		snprintf(size, sizeof(size), "%zx", body.size());
 		FakeServer::send_text(c, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + string(size) + "\r\n" + body + "\r\n0\r\n\r\n");
 	});
