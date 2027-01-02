@@ -1487,10 +1487,12 @@ Mock::Mock(Options options) : pimpl(new Impl(*this, std::move(options))) {}
 Mock::~Mock() {
 	if(state == Running || state == Starting) stop();
 	if(pimpl->dispatcher.joinable() || pimpl->uiThread.joinable()) pimpl->stopThreads();
+	// Like the program: a library that does not say that nothing of it is left stays where it is.
+	if(!pimpl->lib || !(desc.flags & DCAPI2_PLUGIN_UNLOAD_SAFE)) return;
 #ifdef _WIN32
-	if(pimpl->lib) FreeLibrary(pimpl->lib);
+	FreeLibrary(pimpl->lib);
 #else
-	if(pimpl->lib) dlclose(pimpl->lib);
+	dlclose(pimpl->lib);
 #endif
 }
 

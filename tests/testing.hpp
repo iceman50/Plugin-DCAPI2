@@ -63,11 +63,12 @@ inline string tempDir(const string& tag) {
 	return dir.generic_string() + "/";
 }
 
-inline mock::Options options(const string& folder, const string& library, const string& tag = "data") {
+// `where` is the folder of the repository that has the folder of the plugin: examples or plugins.
+inline mock::Options options(const string& folder, const string& library, const string& tag = "data", const string& where = "examples") {
 	mock::Options o;
 	o.library = paths().build + "/" + libraryName(library);
-	o.manifest = paths().repo + "/examples/" + folder + "/info.xml";
-	o.installDir = paths().repo + "/examples/" + folder + "/";
+	o.installDir = paths().repo + "/" + where + "/" + folder + "/";
+	o.manifest = o.installDir + "info.xml";
 	o.dataDir = tempDir(folder + "-" + tag);
 	return o;
 }

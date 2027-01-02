@@ -1,6 +1,6 @@
 # Tests
 
-The tests of the [examples](../examples/): one suite per plugin, a suite for the helpers they share, pretend players for Now Playing, and the stand-in for the host they run against.
+The tests of the [examples](../examples/) and of [Protocol Analyzer](../plugins/ProtocolAnalyzer/): one suite per plugin, a suite for the helpers they share, pretend players for Now Playing, and the stand-in for the host they run against.
 
 ```text
 cmake -S . -B build -DDCAPI2_BUILD_TESTS=ON
@@ -18,6 +18,9 @@ ctest --test-dir build --output-on-failure          # add -C Release with a Visu
 | `nowplaying_mpris`, `nowplaying_mpris_plugin` | Linux, only if `dbus-run-session`, `dbus-send` and `python3` exist. `run_mpris_test.sh` starts a private session bus and two pretend players (`fake_mpris.py`: one named like a player, one like a browser tab), then runs the D-Bus client (`nowplaying_units`) or the whole plugin (`test_nowplaying`) against them. Nothing on your own session bus is touched. |
 | `sentinel_units` | The parts of Hub Sentinel without the host (`sentinel_core.hpp`): protocol lines (escaping and the chat lines given back for ADC and NMDC), magnets and safe file names, syslog lines and addresses, the block list, the flood and repeat counters, the quarantine, the shared tables under threads, and random input into each parser. |
 | `workbench_units` | The parts of the Workbench without the host (`wb_core.hpp`): the words of a command, numbers, event names, the line written for each event (every record at every size from 0 up, in a buffer of exactly that size, so that a read past the end is caught), the rate gate under threads, and a fuzz. |
+| `analyzer_units` | The parts of Protocol Analyzer without Qt and without the host: the decoder (with hostile and random input), what it hides, character sets, the path and the file of the log, the time column, and the engine with its queue and its thread. |
+| `analyzer_ui` | Its window without a screen: the list, the filters, the inspector, the preferences, the colors, and what is stored. With `--pictures <folder>` it saves pictures of the window instead of testing it. Only where there is a Qt ([how to build it](../plugins/ProtocolAnalyzer/README.md#build-it)). |
+| `analyzer` | The real library of Protocol Analyzer, as the other plugins above, with and without an interface; above all starting and stopping it at any time. Only where there is a Qt. |
 | `util`, `util_no_from_chars` | `examples/common/` on its own (text, searching, time, JSON), the second time with the fallback that does not use `std::from_chars` for numbers. |
 
 A suite is `test_<name>.cpp` and takes two arguments: this repository and the folder with the built library (CMake passes both). `ctest -R buddy` runs one; running the program
@@ -40,6 +43,7 @@ must match), and then plays the host: it implements the table of functions and d
   subscription; a plugin that holds a lock its callback wants while it gives the subscription back hangs here as it would in the program;
 - stopping works as it does: the host takes the subscriptions, commands, menu items, logs and requests away first, so the plugin's own releases answer `DCAPI2_E_STATE`. `CHECK_STOPPED_CLEANLY`
   separates that from a real mistake;
+- a library stays in memory when its plugin has stopped, unless it declares `DCAPI2_PLUGIN_UNLOAD_SAFE`;
 - HTTP requests are not sent: the test completes them (`completeHttp`) with the status and body it wants.
 
 A test builds a world (hubs, users, a queue, statistics), starts the plugin, makes things happen (`chat`, `emitUserOnline`, `runCommand`, `clickMenu`, `userSetting`, `emitTimerMinute`, ...), waits for the

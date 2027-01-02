@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	The manifest of Protocol Analyzer. dcext2-pack.py adds the <Plugin> elements (one per binary it is given)
+	and the <Files> element (one per extra file); everything else is written here.
+
+	There is no <Settings> element: the plugin has a dialog of its own for its settings, and a second one in the program would show the
+	same values without the checks and the previews.
+-->
+<dcext2>
+	<ApiVersion>2.0</ApiVersion>
+	<UUID>{b6bbc82c-dadf-447d-94c2-c1bc274e2e76}</UUID>
+	<Name>Protocol Analyzer</Name>
+	<Version>1.03</Version>
+	<Author>iceman50</Author>
+	<Description>Shows the ADC, NMDC and UDP traffic of your client in a window, and explains every message: what the command is for, what each field means, and whether anything about it is not as the protocol says.
+
+The messages can be searched and narrowed down by protocol, address, port, peer, command and category, copied, and written to a log file. The settings are in the plugin's own window (Plugins menu > Protocol Analyzer: preferences).
+
+Take care what you show: protocol lines include what people say in chat and in private messages, what you search for, and the addresses of other users. The hub password and the private ID and key of a connection are taken out by the program before the plugin sees a line, because the plugin does not ask for the capability that would show them (net.tap.credentials). Other values that look like secrets are hidden by the plugin unless you choose otherwise.
+
+It asks to look at the traffic (net.tap), to turn IDs into the names of hubs and users (hub.read), to send the line you type after /raw to the hub you type it in (hub.control), to add its items to the Plugins menu (ui.menu) and to say when /raw could not send (ui.notify). Nothing is sent unless you use /raw, and nothing is written to a file unless you name one.
+
+On Linux the window needs a program that is made with Qt 6.</Description>
+	<Website>https://github.com/iceman50/Plugin-DCAPI2</Website>
+	<Ui>optional</Ui>
+	<Capabilities>
+		<Capability>net.tap</Capability>
+		<Capability>hub.read</Capability>
+		<Capability>hub.control</Capability>
+		<Capability>ui.menu</Capability>
+		<Capability>ui.notify</Capability>
+	</Capabilities>
+</dcext2>

@@ -1,0 +1,6 @@
+<RCC>
+	<qresource prefix="/protocol-analyzer">
+		<file>icon-16.png</file>
+		<file>icon-32.png</file>
+	</qresource>
+</RCC>

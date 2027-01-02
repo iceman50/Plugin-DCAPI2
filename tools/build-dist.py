@@ -17,12 +17,13 @@
 
 """Build every plugin for Windows and for Linux, and wrap the SDK with the packages in dist/.
 
-    py -3 tools/build-dist.py [--distro Debian] [--no-strip] [--static-runtime]
+    py -3 tools/build-dist.py [--qt FOLDER] [--distro Debian] [--no-strip] [--static-runtime]
 
 Run it on Windows with MinGW-w64 (cmake and mingw32-make on the PATH) and a WSL distribution that has cmake, g++, make, tar and python3.
-In order, it
+Protocol Analyzer needs Qt 6.8 or later besides: --qt names the folder of a static one for Windows that was built with the MinGW-w64 on the
+PATH, and the distribution needs the development files of its own. Without --qt the plugin is left out. In order, the tool
 
-  1. copies the SDK (include, schemas, docs, tools, cmake, examples, tests, ...) to dist/dcapi2-sdk-<API version>/;
+  1. copies the SDK (include, schemas, docs, tools, cmake, examples, plugins, tests, ...) to dist/dcapi2-sdk-<API version>/;
   2. builds that copy with MinGW-w64 into build/dist-win;
   3. builds the same copy in the WSL distribution (in its home folder, dcapi2-dist, removed afterward) and brings the packages back;
   4. packs each plugin again with its Windows and its Linux library in one .dcext2 (dist/dcapi2-sdk-<version>/plugins/);
@@ -30,9 +31,10 @@ In order, it
      dist/dcapi2-sdk-<API version>.zip.
 
 What is built is the copy that ships, so the sources in the zip are the ones that compiled. The build is Release with -Werror, and the
-libraries are stripped (--no-strip keeps their symbols). The Windows libraries carry their C++ runtime. The Linux libraries use the system's
-libstdc++ unless --static-runtime links it in (docs/dcapi2-guide.md, section 18, asks for that), which raises the glibc they need to that of
-the machine that builds; BUILD-INFO.txt says what the libraries ask for, read from the libraries themselves. dist/ and build/ are ignored by git.
+libraries are stripped (--no-strip keeps their symbols, except in Protocol Analyzer for Windows, as most of that is Qt). The Windows libraries
+carry their C++ runtime. The Linux libraries use the system's libstdc++ unless --static-runtime links it in (docs/dcapi2-guide.md, section 18,
+asks for that), which raises the glibc they need to that of the machine that builds; Protocol Analyzer uses the system's always, as Qt does.
+BUILD-INFO.txt says what the libraries ask for, read from the libraries themselves. dist/ and build/ are ignored by git.
 """
 
 import argparse
@@ -56,12 +58,14 @@ BUILD = ROOT / "build"
 DIST = ROOT / "dist"
 
 # What goes into the SDK folder (the rest of the repository is not part of the SDK), and what is left out of it (as .gitignore does).
-SDK_ITEMS = ("README.md", "LICENSE", "CMakeLists.txt", "include", "schemas", "docs", "tools", "cmake", "examples", "tests")
+SDK_ITEMS = ("README.md", "LICENSE", "CMakeLists.txt", "include", "schemas", "docs", "tools", "cmake", "examples", "plugins", "tests")
 SKIP_DIRS = {"build", "out", "dist", "__pycache__", ".vs", ".vscode", ".idea"}
 SKIP_SUFFIXES = {".dcext2", ".dll", ".so", ".dylib", ".exp", ".lib", ".obj", ".o", ".pdb", ".ilk", ".pyc"}
 
 WSL_DIR = "dcapi2-dist"      # in the home folder of the distribution
 WINDOWS, LINUX = "pe-x64", "elf-x64"
+PARTS = ("examples", "plugins")      # the folders of the repository that have plugins, each in a folder of its own
+QT_PLUGINS = ("ProtocolAnalyzer",)
 
 
 class DistError(Exception):
@@ -145,7 +149,13 @@ def need(tool):
         raise DistError("%s is not on the PATH" % tool)
 
 
-def build_windows(sdk, strip):
+def check_qt_plugins(packages, qt, where):
+    missing = [name for name in QT_PLUGINS if qt and name not in [p.stem for p in packages]]
+    if missing:
+        raise DistError("the build for %s left out %s: see what CMake says above about Qt" % (where, ", ".join(missing)))
+
+
+def build_windows(sdk, strip, qt):
     for tool in ("cmake", "mingw32-make", "g++"):
         need(tool)
     code, machine = output(["g++", "-dumpmachine"])
@@ -153,15 +163,24 @@ def build_windows(sdk, strip):
         raise DistError("g++ on the PATH builds for %r, not for x86_64-w64-mingw32 (MinGW-w64, 64 bit)" % machine)
     build = BUILD / "dist-win"
     remove_tree(build, BUILD)
-    configure = ["cmake", "-S", sdk, "-B", build, "-G", "MinGW Makefiles", "-DCMAKE_BUILD_TYPE=Release", "-DDCAPI2_WERROR=ON"]
+    configure = ["cmake", "-S", sdk, "-B", build, "-G", "MinGW Makefiles", "-DCMAKE_BUILD_TYPE=Release", "-DDCAPI2_WERROR=ON",
+                 "-DDCAPI2_QT_PLUGINS=%s" % ("ON" if qt else "OFF")]
+    if qt:
+        configure.append("-DCMAKE_PREFIX_PATH=%s" % qt.resolve().as_posix())
     if strip:
         configure.append("-DCMAKE_MODULE_LINKER_FLAGS_RELEASE=-s")
     run(configure)
     run(["cmake", "--build", build, "--target", "dcext2_all", "--parallel", str(os.cpu_count() or 4)])
-    packages = sorted((build / "examples").glob("*/*.dcext2"))
+    packages = sorted(p for part in PARTS for p in (build / part).glob("*/*.dcext2"))
     if not packages:
         raise DistError("the Windows build made no package")
-    return packages, {"cc": output(["g++", "--version"])[1].splitlines()[0], "cmake": output(["cmake", "--version"])[1].splitlines()[0]}
+    check_qt_plugins(packages, qt, "Windows")
+    facts = {"cc": output(["g++", "--version"])[1].splitlines()[0], "cmake": output(["cmake", "--version"])[1].splitlines()[0]}
+    if qt:
+        version = qt / "lib" / "cmake" / "Qt6" / "Qt6ConfigVersionImpl.cmake"
+        found = re.search(r'PACKAGE_VERSION "([0-9.]+)"', version.read_text(encoding="utf-8")) if version.is_file() else None
+        facts["qt"] = found.group(1) if found else "6"
+    return packages, facts
 
 
 def wsl(distro, script, data=None, capture=False):
@@ -183,7 +202,19 @@ def wsl(distro, script, data=None, capture=False):
     return result.stdout if capture else None
 
 
-def build_linux(distro, sdk, strip, static_runtime):
+def linux_facts(distro, libraries):
+    """What these libraries ask of the machine that loads them, read from the libraries themselves."""
+    lines = wsl(distro, "cd $HOME/%s/build\n"
+                        "objdump -T %s | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1\n"
+                        "echo \"[$(objdump -T %s | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -n 1)]\"\n"
+                        "readelf -d %s | grep NEEDED | sed 's/.*\\[\\(.*\\)\\]/\\1/' | sort -u | tr '\\n' ' '\n"
+                        "echo\n" % (WSL_DIR, libraries, libraries, libraries), capture=True).decode("utf-8", "replace").splitlines()
+    if len(lines) < 3 or not lines[0].startswith("GLIBC_"):
+        raise DistError("could not read what the Linux libraries need (got %r)" % lines)
+    return {"glibc_floor": lines[0].replace("GLIBC_", ""), "glibcxx_floor": lines[1].strip("[]").replace("GLIBCXX_", ""), "needs": lines[2].strip()}
+
+
+def build_linux(distro, sdk, strip, static_runtime, qt):
     need("wsl.exe")
     wsl(distro, "for t in cmake g++ make python3 tar base64; do command -v $t >/dev/null || { echo \"$t is not installed\"; exit 1; }; done")
     # With --static-runtime the C++ runtime goes into the libraries (docs/dcapi2-guide.md, section 18), so that they do not depend on the
@@ -193,27 +224,21 @@ def build_linux(distro, sdk, strip, static_runtime):
     # libraries rises from 2.32 to 2.38), so build on the oldest distribution you mean to support if you use it. BUILD-INFO.txt says what
     # the libraries ask for, read from the libraries.
     linker = (["-static-libstdc++", "-static-libgcc", "-Wl,--exclude-libs,ALL"] if static_runtime else []) + (["-s"] if strip else [])
-    flags = "-DCMAKE_BUILD_TYPE=Release -DDCAPI2_WERROR=ON"
+    flags = "-DCMAKE_BUILD_TYPE=Release -DDCAPI2_WERROR=ON -DDCAPI2_QT_PLUGINS=%s" % ("ON" if qt else "OFF")
     if linker:
         flags += " \"-DCMAKE_MODULE_LINKER_FLAGS_RELEASE=%s\"" % " ".join(linker)
     wsl(distro, "set -e\nW=$HOME/%s\nrm -rf $W\nmkdir -p $W/sdk\ntar -xf - -C $W/sdk\n"
                 "cmake -S $W/sdk -B $W/build %s\ncmake --build $W/build --target dcext2_all --parallel $(nproc)\n" % (WSL_DIR, flags),
         data=tar_tree(sdk))
-    stream = wsl(distro, "cd $HOME/%s/build/examples && tar -cf - */*.dcext2" % WSL_DIR, capture=True)
-    # What the libraries ask of the machine that loads them, read from the libraries themselves.
-    facts = wsl(distro, "cd $HOME/%s/build/examples\n"
-                        "g++ --version | head -n 1\n"
-                        "cmake --version | head -n 1\n"
-                        ". /etc/os-release; echo $PRETTY_NAME\n"
-                        "ldd --version | head -n 1\n"
-                        "objdump -T */*.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1\n"
-                        "echo \"[$(objdump -T */*.so | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -n 1)]\"\n"
-                        "readelf -d */*.so | grep NEEDED | sed 's/.*\\[\\(.*\\)\\]/\\1/' | sort -u | tr '\\n' ' '\n"
-                        "echo\n" % WSL_DIR, capture=True).decode("utf-8", "replace").splitlines()
-    if len(facts) < 7 or not facts[4].startswith("GLIBC_"):
-        raise DistError("could not read what the Linux libraries need (got %r)" % facts)
-    info = {"cc": facts[0], "cmake": facts[1], "os": facts[2], "libc": facts[3], "glibc_floor": facts[4].replace("GLIBC_", ""),
-            "glibcxx_floor": facts[5].strip("[]").replace("GLIBCXX_", ""), "needs": facts[6].strip(), "static_runtime": static_runtime}
+    stream = wsl(distro, "cd $HOME/%s/build && tar -cf - $(ls %s 2>/dev/null)" % (WSL_DIR, " ".join("%s/*/*.dcext2" % part for part in PARTS)),
+                 capture=True)
+    facts = wsl(distro, "g++ --version | head -n 1\ncmake --version | head -n 1\n. /etc/os-release; echo $PRETTY_NAME\nldd --version | head -n 1\n",
+                capture=True).decode("utf-8", "replace").splitlines()
+    if len(facts) < 4:
+        raise DistError("could not read what built the Linux libraries (got %r)" % facts)
+    info = {"cc": facts[0], "cmake": facts[1], "os": facts[2], "libc": facts[3], "static_runtime": static_runtime}
+    info.update(linux_facts(distro, "examples/*/*.so"))
+    info["qt"] = linux_facts(distro, " ".join("plugins/%s/*.so" % name for name in QT_PLUGINS)) if qt else None
     if static_runtime and "libstdc++" in info["needs"]:
         raise DistError("--static-runtime was asked for, but the Linux libraries still need libstdc++ (%s)" % info["needs"])
     wsl(distro, "rm -rf $HOME/%s" % WSL_DIR)
@@ -223,7 +248,7 @@ def build_linux(distro, sdk, strip, static_runtime):
     packages = []
     with tarfile.open(fileobj=io.BytesIO(stream), mode="r:") as archive:
         for member in archive.getmembers():
-            if not member.isfile() or not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\.dcext2", member.name):
+            if not member.isfile() or not re.fullmatch(r"(%s)/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\.dcext2" % "|".join(PARTS), member.name):
                 raise DistError("unexpected entry in what the Linux build returned: %r" % member.name)
             destination = target / member.name
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -231,6 +256,7 @@ def build_linux(distro, sdk, strip, static_runtime):
             packages.append(destination)
     if not packages:
         raise DistError("the Linux build made no package")
+    check_qt_plugins(packages, qt, "Linux")
     return sorted(packages), info
 
 
@@ -288,7 +314,7 @@ def merge_packages(sdk, windows, linux):
         raise DistError("the two builds made different packages: Windows %s, Linux %s" %
                         (sorted(p.name for p in windows), sorted(p.name for p in linux)))
     plugins = sdk / "plugins"
-    plugins.mkdir()
+    plugins.mkdir(exist_ok=True)      # (the sources of the plugins that are no examples are there already)
     scratch = BUILD / "dist-merge"
     remove_tree(scratch, BUILD)
     linux_by_name = {p.name: p for p in linux}
@@ -311,7 +337,7 @@ def merge_packages(sdk, windows, linux):
         library_l = folder / LINUX / Path(path_l).name
         library_w.write_bytes(binary_w)
         library_l.write_bytes(binary_l)
-        command = [sys.executable, sdk / "tools" / "dcext2-pack.py", "--manifest", sdk / "examples" / win.parent.name / "info.xml",
+        command = [sys.executable, sdk / "tools" / "dcext2-pack.py", "--manifest", sdk / win.parent.parent.name / win.parent.name / "info.xml",
                    "--binary", "%s=%s" % (WINDOWS, library_w), "--binary", "%s=%s" % (LINUX, library_l)]
         for name, data in sorted(files_w.items()):
             extra = folder / "files" / name
@@ -377,14 +403,19 @@ def write_notes(sdk, version, made, windows, linux, strip):
              "              Release, -Werror, C++ runtime linked in%s" % stripped,
              "Linux:        elf-x64, built with %s (%s)" % (linux["cc"], linux["cmake"]),
              "              on %s (%s)" % (linux["os"], linux["libc"]),
-             "              Release, -Werror, %s%s" % (runtime, stripped)] + ["              " + a for a in asks] + [
-             "", "The plugins were checked against a stand-in for the host; they have not been run in a real one by this build.", ""]
+             "              Release, -Werror, %s%s" % (runtime, stripped)] + ["              " + a for a in asks]
+    if linux["qt"]:
+        lines += ["", "With Qt:      %s" % ", ".join(QT_PLUGINS),
+                  "              Windows: Qt %s linked in" % windows["qt"],
+                  "              Linux: shares the Qt of the program, needs %s," % linux["qt"]["needs"],
+                  "              glibc %s or newer, and a libstdc++ that has GLIBCXX_%s" % (linux["qt"]["glibc_floor"], linux["qt"]["glibcxx_floor"])]
+    lines += ["", "The plugins were checked against a stand-in for the host; they have not been run in a real one by this build.", ""]
     (sdk / "BUILD-INFO.txt").write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
     rows = ["Ready-to-install plugin packages", "================================", "",
             "Each .dcext2 holds the plugin for Windows (pe-x64, MinGW-w64) and for Linux (elf-x64, GCC): the program installs the one that",
             "fits its platform. Add a package where the program manages its plugins, or open it. SHA256SUMS has a checksum for each file",
-            "(sha256sum -c SHA256SUMS). The sources are in ../examples; ../README.md says how to build them again.", "",
+            "(sha256sum -c SHA256SUMS). The sources are in ../examples, and in the folders here; ../README.md says how to build them again.", "",
             "%-28s %-9s %-12s %-12s %s" % ("package", "version", "pe-x64", "elf-x64", "size"), ""]
     sums = []
     for path, ident, size_w, size_l in made:
@@ -415,7 +446,10 @@ def main():
     parser.add_argument("--no-strip", action="store_true", help="keep the symbols in the libraries")
     parser.add_argument("--static-runtime", action="store_true",
                         help="link the C++ runtime into the Linux libraries (see the note in build_linux: it raises the glibc they need)")
+    parser.add_argument("--qt", type=Path, metavar="FOLDER", help="a static Qt 6 for Windows, for Protocol Analyzer (left out without it)")
     args = parser.parse_args()
+    if args.qt and not (args.qt / "lib" / "cmake" / "Qt6" / "Qt6Config.cmake").is_file():
+        raise DistError("there is no Qt 6 in %s" % args.qt)
     strip = not args.no_strip
 
     version = api_version()
@@ -432,10 +466,10 @@ def main():
     stage_sdk(sdk)
 
     say("Building for Windows (MinGW-w64)")
-    windows, windows_info = build_windows(sdk, strip)
+    windows, windows_info = build_windows(sdk, strip, args.qt)
 
     say("Building for Linux (WSL: %s)" % args.distro)
-    linux, linux_info = build_linux(args.distro, sdk, strip, args.static_runtime)
+    linux, linux_info = build_linux(args.distro, sdk, strip, args.static_runtime, args.qt)
 
     say("Packing each plugin with both libraries")
     made = merge_packages(sdk, windows, linux)

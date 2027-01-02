@@ -19,6 +19,8 @@ target_link_libraries(dcapi2_mockhost PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
 # One flag set for everything here (the examples have their own, in cmake/dcapi2_plugin.cmake).
 function(dcapi2_test_flags target)
+    # The language of the plugins, and not a later one that the compiler would take by itself.
+    set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(${target} PRIVATE -Wall -Wextra)
         if(DCAPI2_WERROR)
@@ -137,3 +139,38 @@ target_compile_features(util_test_no_from_chars PRIVATE cxx_std_17)
 target_compile_definitions(util_test_no_from_chars PRIVATE DCX_JSON_NO_FROM_CHARS)
 dcapi2_test_flags(util_test_no_from_chars)
 add_test(NAME util_no_from_chars COMMAND util_test_no_from_chars)
+
+# The parts of Protocol Analyzer that need neither Qt nor a host (plugins/ProtocolAnalyzer/src).
+set(analyzer_sources "${PROJECT_SOURCE_DIR}/plugins/ProtocolAnalyzer/src")
+set(analyzer_core "")
+foreach(part IN ITEMS CaptureBuilder CaptureEngine HostBridge LogFile LogPath ProtocolAnalyzer ProtocolDefinitions TextConv TimestampFormat)
+    list(APPEND analyzer_core "${analyzer_sources}/${part}.cpp")
+endforeach()
+add_executable(analyzer_units analyzer_units.cpp ${analyzer_core})
+target_include_directories(analyzer_units PRIVATE "${analyzer_sources}" "${PROJECT_SOURCE_DIR}/include")
+target_compile_features(analyzer_units PRIVATE cxx_std_17)
+target_link_libraries(analyzer_units PRIVATE Threads::Threads)
+dcapi2_test_flags(analyzer_units)
+add_test(NAME analyzer_units COMMAND analyzer_units "${PROJECT_SOURCE_DIR}")
+
+# The rest of it, where there is a Qt to build it with: its window, and the plugin as a whole in the mock host. Neither needs a screen.
+if(TARGET ProtocolAnalyzer)
+    add_executable(analyzer_ui analyzer_ui.cpp $<TARGET_OBJECTS:ProtocolAnalyzer>)
+    target_include_directories(analyzer_ui PRIVATE "${analyzer_sources}" "${PROJECT_SOURCE_DIR}/include")
+    target_compile_features(analyzer_ui PRIVATE cxx_std_17)
+    target_link_libraries(analyzer_ui PRIVATE Qt6::Widgets Threads::Threads)
+    dcapi2_test_flags(analyzer_ui)
+    add_test(NAME analyzer_ui COMMAND analyzer_ui)
+
+    dcapi2_plugin_test(analyzer ProtocolAnalyzer)
+    set(analyzer_environment QT_QPA_PLATFORM=offscreen)
+    if(WIN32)
+        target_link_libraries(analyzer_ui PRIVATE Qt6::QWindowsIntegrationPlugin Qt6::QOffscreenIntegrationPlugin)
+        file(TO_CMAKE_PATH "$ENV{SystemRoot}/Fonts" analyzer_fonts)
+        list(APPEND analyzer_environment "QT_QPA_FONTDIR=${analyzer_fonts}")
+    else()
+        # There the plugin shares the Qt of the program that it is loaded into, so this one has one.
+        target_link_libraries(test_analyzer PRIVATE Qt6::Widgets)
+    endif()
+    set_tests_properties(analyzer_ui analyzer PROPERTIES ENVIRONMENT "${analyzer_environment}" TIMEOUT 300)
+endif()

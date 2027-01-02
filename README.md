@@ -3,7 +3,7 @@
 **DCAPI2** is a plugin API for clients of the Direct Connect and Advanced Direct Connect networks. This is its SDK, with example plugins to start from.
 
 DCAPI2 is a project of its own. It says how a plugin and the program that runs it (the host) talk to each other, and does not depend on any one program. This repository has what the API consists of and a place to build plugins in:
-the API header, optional C++ helpers, a small example plugin, eight useful ones and two that use the whole API, the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
+the API header, optional C++ helpers, a small example plugin, eight useful ones and two that use the whole API, Protocol Analyzer (a plugin with a window of its own), the tool that packs a plugin into a `.dcext2` file, the schema of the manifest, and the documentation.[^ai]
 
 A plugin is a shared library (a DLL on Windows, a `.so` on Linux) plus a small manifest, packed into one `.dcext2` file. The host shows the user what a plugin is and
 what it asks for before it installs anything. The API is plain C with an optional C++17 layer, so a plugin can be written in C or C++ and built with MSVC, MinGW-w64,
@@ -23,11 +23,12 @@ where each part of the old interface went.
 | `include/dcapi2.hpp` | Optional C++17 helpers: the three exports from a class, RAII subscriptions, commands, menu items and log tabs, `std::function` callbacks, `std::string_view`. |
 | `examples/Hello/` | A complete small plugin: a command, an observer, settings, menu items, a log tab and a notification. `Hello.cpp`, `info.xml` (the manifest) and a `CMakeLists.txt` that also packs it. |
 | `examples/` (the rest) | Eight plugins that each do one useful job: Buddy Alert, Chat Highlighter, Chat Filter, Download Butler, Stats Logger, Release Watcher, Wire Tap and Now Playing. Two that use every part of the API: Hub Sentinel (a toolkit for hub operators) and the DCAPI2 Workbench (every call of the host table from a command, and a self-test of the host). [examples/README.md](examples/README.md) says what each does and shows, and what has and has not been checked. |
+| `plugins/ProtocolAnalyzer/` | A plugin that is more than an example: Protocol Analyzer shows the ADC, NMDC and UDP traffic of the program in a window of its own and explains every message. Made with Qt 6, for Windows and Linux ([its README](plugins/ProtocolAnalyzer/README.md)). |
 | `examples/common/` | Helpers they share: text from strangers (`plugin_util.hpp`), settings snapshots and notifications (`plugin_support.hpp`), a strict JSON reader (`mini_json.hpp`). |
 | `cmake/` | `dcapi2_plugin.cmake` (`dcapi2_add_plugin`: the library, its flags and the `.dcext2` target) and `dcapi2_exports.map` (only the three entry points leave a Linux library). |
 | `tools/dcext2-pack.py` | Builds a `.dcext2` from a manifest and the libraries, checking what the program checks at install. `--check` validates a manifest without packing anything. |
 | `tools/make-plugin-list.py` | Makes `plugins.xml`, a list of plugins that programs can show and install from, out of packages ([the guide, section 19](docs/dcapi2-guide.md#19-publishing-a-plugin)). |
-| `tests/` | The tests of the examples: a stand-in for the host that loads each plugin's real library, one suite per plugin, and a suite for the shared helpers. `-DDCAPI2_BUILD_TESTS=ON`, then `ctest` ([tests/README.md](tests/README.md)). |
+| `tests/` | The tests of the plugins: a stand-in for the host that loads each plugin's real library, one suite per plugin, and a suite for the shared helpers. `-DDCAPI2_BUILD_TESTS=ON`, then `ctest` ([tests/README.md](tests/README.md)). |
 | `tools/build-dist.py` | Builds every plugin for Windows (MinGW-w64) and Linux (WSL), packs each with both libraries into one `.dcext2`, and wraps the SDK and the packages in `dist/` and a zip ([Building a distribution](#building-a-distribution)). |
 | `schemas/dcext2.xsd` | The schema of the manifest (`info.xml`). |
 | `docs/dcapi2-guide.md` | How DCAPI2 works: lifecycle, rules, capabilities, events, limits. Read it after this page. |
@@ -59,7 +60,8 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target dcext2
 ```
 
-`build/examples/Hello/Hello.dcext2` is the package. `--target dcext2_all` builds the packages of all eleven examples instead (`build/examples/<folder>/<name>.dcext2`). (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
+`build/examples/Hello/Hello.dcext2` is the package. `--target dcext2_all` builds the packages of all eleven examples instead (`build/examples/<folder>/<name>.dcext2`), and that of
+[Protocol Analyzer](plugins/ProtocolAnalyzer/README.md#build-it) where CMake finds a Qt for it. (A Visual Studio generator builds the Debug configuration unless you add `--config Release`; the other generators
 take the configuration from `CMAKE_BUILD_TYPE` and ignore `--config`.)
 
 Install it in a program that has DCAPI2: add the file where the program manages its plugins, or open it if the program is registered for `.dcext2`.
@@ -74,14 +76,17 @@ or use a second copy of the program that keeps its settings to itself.
 `tools/build-dist.py` makes a release in one step. Run it on Windows with CMake and MinGW-w64 on the `PATH` and a WSL distribution that has `cmake`, `g++`, `make` and `python3`:
 
 ```text
-py -3 tools/build-dist.py [--distro Debian] [--no-strip] [--static-runtime]
+py -3 tools/build-dist.py [--qt FOLDER] [--distro Debian] [--no-strip] [--static-runtime]
 ```
+
+`--qt` names the folder of a static Qt 6.8 or later for Windows, built with that MinGW-w64, and the WSL distribution needs the development files of its own Qt 6 then. Without `--qt`,
+Protocol Analyzer is left out of the packages; its source is in the SDK either way.
 
 It copies the SDK to `dist/dcapi2-sdk-<API version>/`, builds that copy for Windows and, in WSL, for Linux (Release, warnings as errors), packs every plugin again with its Windows
 and its Linux library in one `.dcext2` (the program installs the one that fits its platform), checks the packages, and zips the folder to `dist/dcapi2-sdk-<API version>.zip`. What is built is
 the copy that ships, so the sources in the zip are the ones that compiled.
 
-The folder holds the SDK as it is here, plus `plugins/` (the packages, a `SHA256SUMS` and a `README.txt`) and `BUILD-INFO.txt` (the commit, the compilers, and what the Linux libraries need
+The folder holds the SDK as it is here, plus the packages (in `plugins/`, with a `SHA256SUMS` and a `README.txt`) and `BUILD-INFO.txt` (the commit, the compilers, and what the Linux libraries need
 from the machine). `dist/` and `build/` are ignored by git. The Windows libraries carry their C++ runtime. The Linux libraries use the system's `libstdc++` and C library; what they need
 (the glibc and `GLIBCXX` versions) is read from the libraries and written to `BUILD-INFO.txt`, and the floor depends on the machine that built them: a library built on a newer distribution can need a newer glibc.
 [The guide](docs/dcapi2-guide.md) asks for the runtime to be linked in on Linux; `--static-runtime` does that, but a static `libstdc++` brings the glibc symbols of its own version along (2.38 on Debian 13),
@@ -128,7 +133,7 @@ Only x64 has been run so far. The format accepts arm64 libraries, but none has b
 ## Your own plugin
 
 1. **Copy `examples/Hello`** to a folder of your own and build that folder on its own, as the example is built (`cmake -S <folder> -B <build folder>`). Inside this repository a
-   folder two levels down (`plugins/<name>/`) finds `include/` and `tools/` by itself; anywhere else, for example in a repository of its own, give CMake
+   folder two levels down (as in `plugins/<name>/`) finds `include/` and `tools/` by itself; anywhere else, for example in a repository of its own, give CMake
    `-DDCAPI2_SDK=<path of this folder>`. The example's targets are called `Hello` and `dcext2`, so do not add two copies of it to one CMake build.
 2. **Give the plugin a new UUID** (the identity of the plugin: two plugins must never share one), a name and a version, in `Hello.cpp` (the `DCAPI2_PLUGIN` line at the
    end) and in `info.xml`. The two must agree: the program refuses a library whose UUID or version differs from the manifest's.
